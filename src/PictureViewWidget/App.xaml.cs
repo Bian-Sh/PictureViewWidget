@@ -1,0 +1,210 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace PictureViewWidget;
+
+public partial class App : Application
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string StartupName = "PictureViewWidget";
+    private readonly Dictionary<Guid, WidgetWindow> _windows = [];
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    private LibraryStore? _store;
+    private LibraryState _library = new();
+    private Mutex? _instance;
+    private bool _ownsInstance;
+    private bool _dirty;
+    private string? _lastSaveError;
+    private readonly string? _profileOverride;
+
+    public App() { }
+
+    internal App(string profileDirectory) => _profileOverride = profileDirectory;
+
+    internal Photo Placeholder { get; private set; } = null!;
+    internal bool IsExiting { get; private set; }
+    internal bool CanChangeStartup { get; private set; }
+    internal IReadOnlyList<AlbumState> Albums => _library.Albums;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var dataOption = Array.IndexOf(e.Args, "--data-dir");
+        var overridePath = _profileOverride ?? (dataOption >= 0 && dataOption + 1 < e.Args.Length ? e.Args[dataOption + 1] : null);
+        var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(overridePath ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PictureViewWidget")));
+        CanChangeStartup = overridePath is null;
+        var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory.ToUpperInvariant())));
+        _instance = new Mutex(false, @"Local\PictureViewWidget-" + identity);
+        try
+        {
+            _ownsInstance = _instance.WaitOne(0);
+        }
+        catch (AbandonedMutexException)
+        {
+            _ownsInstance = true;
+        }
+        if (!_ownsInstance)
+        {
+            Shutdown();
+            return;
+        }
+
+        _store = new LibraryStore(directory);
+        _library = _store.Load();
+        Placeholder = AlbumImages.ColorCard();
+        _saveTimer.Tick += (_, _) => SaveNow();
+        var open = _library.Albums.Where(album => album.IsOpen).ToList();
+        if (open.Count == 0)
+        {
+            var last = _library.Albums.FirstOrDefault(album => album.Id == _library.LastAlbum) ?? _library.Albums.LastOrDefault();
+            if (last is not null)
+                OpenAlbum(last, activate: false);
+            else
+                NewAlbum(activate: false);
+        }
+        else
+        {
+            foreach (var album in open)
+                OpenAlbum(album, activate: false);
+        }
+    }
+
+    internal void NewAlbum(bool activate = true)
+    {
+        var step = 32 * (_windows.Count % 6);
+        var (work, dpi) = WindowPlacement.WorkArea(null);
+        var album = new AlbumState
+        {
+            Anchor = new ScreenAnchor(work.Left + work.Width * .53 + step * dpi, work.Top + work.Height * .73 + step * dpi)
+        };
+        _library.Albums.Add(album);
+        OpenAlbum(album, activate);
+    }
+
+    internal void OpenAlbum(AlbumState album, bool activate = true)
+    {
+        if (_windows.TryGetValue(album.Id, out var existing))
+        {
+            if (activate)
+                existing.Activate();
+            return;
+        }
+
+        var window = new WidgetWindow(this, album) { ShowActivated = activate };
+        _windows.Add(album.Id, window);
+        album.IsOpen = true;
+        if (activate || _library.LastAlbum is null)
+            MarkActive(album);
+        window.Show();
+        SaveSoon();
+    }
+
+    internal void MarkActive(AlbumState album)
+    {
+        if (_library.LastAlbum == album.Id)
+            return;
+        _library.LastAlbum = album.Id;
+        SaveSoon();
+    }
+
+    internal void AlbumClosed(AlbumState album)
+    {
+        _windows.Remove(album.Id);
+        if (!IsExiting)
+            album.IsOpen = false;
+        _dirty = true;
+        SaveNow();
+    }
+
+    internal void ExitKeepingAlbums()
+    {
+        IsExiting = true;
+        SaveNow();
+        Shutdown();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        IsExiting = true;
+        SaveNow();
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SaveNow();
+        if (_ownsInstance)
+            _instance?.ReleaseMutex();
+        _instance?.Dispose();
+        base.OnExit(e);
+    }
+
+    internal void SaveSoon()
+    {
+        _dirty = true;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveNow()
+    {
+        _saveTimer.Stop();
+        if (!_dirty)
+            return;
+
+        try
+        {
+            _store?.Save(_library);
+            _dirty = false;
+            _lastSaveError = null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            if (_lastSaveError == error.Message)
+                return;
+            _lastSaveError = error.Message;
+            var owner = _windows.Values.FirstOrDefault(window => window.IsVisible);
+            if (owner is not null && !IsExiting)
+                MessageBox.Show(owner, "无法保存相册配置。\n" + error.Message, "看图挂件", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    internal bool IsStartupEnabled()
+    {
+        if (!CanChangeStartup)
+            return false;
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        return key?.GetValue(StartupName) is string { Length: > 0 };
+    }
+
+    internal void SetStartup(bool enabled)
+    {
+        if (!CanChangeStartup)
+            return;
+        if (enabled)
+        {
+            var exe = Environment.ProcessPath ?? throw new IOException("无法确定应用路径。");
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            UpdateStartupValue(key, exe, true);
+        }
+        else
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+            if (key is not null)
+                UpdateStartupValue(key, "", false);
+        }
+    }
+
+    internal static void UpdateStartupValue(RegistryKey key, string exe, bool enabled)
+    {
+        if (enabled)
+            key.SetValue(StartupName, $"\"{exe}\"", RegistryValueKind.String);
+        else
+            key.DeleteValue(StartupName, throwOnMissingValue: false);
+    }
+}

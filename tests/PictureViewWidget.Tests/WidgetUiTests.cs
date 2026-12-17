@@ -1,0 +1,250 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using ImageMagick;
+
+namespace PictureViewWidget.Tests;
+
+public sealed class WidgetUiTests
+{
+    [Fact]
+    public async Task WpfWheelGripOverlaysSlideshowAndPhotoMemoryWorkTogether()
+    {
+        var directory = Directory.CreateTempSubdirectory("picture-view-ui-").FullName;
+        Directory.CreateDirectory(Path.Combine(directory, "photos"));
+        var folder = Path.Combine(directory, "photos");
+        using (var landscape = new MagickImage(MagickColors.DarkGreen, 960, 640))
+            landscape.Write(Path.Combine(folder, "01.webp"), MagickFormat.WebP);
+        using (var portrait = new MagickImage(MagickColors.Coral, 480, 720))
+            portrait.Write(Path.Combine(folder, "02.png"), MagickFormat.Png);
+        File.WriteAllBytes(Path.Combine(folder, "03-broken.png"), [0x50]);
+
+        var profile = Path.Combine(directory, "profile");
+        var album = new AlbumState { Folder = folder, Seconds = 2 };
+        var other = new AlbumState { Play = false, Anchor = new ScreenAnchor(300, 450) };
+        var store = new LibraryStore(profile);
+        store.Save(new LibraryState { Albums = [album, other], LastAlbum = album.Id });
+
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            Exception? failure = null;
+            try
+            {
+                var app = new App(profile);
+                app.InitializeComponent();
+                app.Dispatcher.InvokeAsync(async () =>
+                {
+                    try { await ExerciseWindows(app, store, album.Id); }
+                    catch (Exception error) { failure = error; }
+                    finally { app.ExitKeepingAlbums(); }
+                }, DispatcherPriority.ApplicationIdle);
+                app.Run();
+            }
+            catch (Exception error) { failure = error; }
+            if (failure is null)
+                finished.TrySetResult();
+            else
+                finished.TrySetException(failure);
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(22));
+        var parent = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
+        if (Path.GetDirectoryName(Path.GetFullPath(directory)) == parent &&
+            (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
+            Directory.Delete(directory, recursive: true);
+    }
+
+    private static async Task ExerciseWindows(App app, LibraryStore store, Guid albumId)
+    {
+        var widgets = app.Windows.OfType<WidgetWindow>().ToArray();
+        Assert.Equal(2, widgets.Length);
+        var viewer = Assert.Single(widgets, window => !window.Title.Contains("未设置相册"));
+        var placeholder = Assert.Single(widgets, window => window.Title.Contains("未设置相册"));
+        Assert.Equal(WindowStyle.None, viewer.WindowStyle);
+        Assert.Equal("默认色卡", Picture(placeholder));
+        Assert.False(viewer.Footer.IsHitTestVisible);
+
+        Hover(viewer, true);
+        await WaitUntil(() => Picture(viewer) == "01.webp");
+        Assert.True(viewer.Navigation.IsHitTestVisible);
+        Assert.Equal(Visibility.Visible, viewer.PauseDot.Visibility);
+        var dockTop = viewer.FooterBridge.TranslatePoint(new Point(0, 0), viewer.WidgetRoot).Y;
+        Assert.Equal(viewer.Surface.ActualHeight, dockTop, 5);
+        var centerGap = new Point(viewer.WidgetRoot.ActualWidth / 2, dockTop + 2);
+        Assert.Same(viewer.FooterBridge, viewer.WidgetRoot.InputHitTest(centerGap));
+        Assert.Null(viewer.WidgetRoot.InputHitTest(new Point(2, dockTop + 2)));
+        Assert.Equal(5d, viewer.GripLine.Height);
+        HoverGrip(viewer);
+        Assert.Equal(Visibility.Visible, viewer.CloseDot.Visibility);
+        var before = Bounds(viewer);
+        Wheel(viewer.ImageCanvas, 360);
+        Assert.EndsWith("%", viewer.ZoomText.Text);
+        Assert.Equal(Visibility.Visible, viewer.Minimap.Visibility);
+        Assert.Equal(before, Bounds(viewer));
+        await Task.Delay(180);
+        Assert.Equal(7d, viewer.GripLine.Height);
+        Assert.Equal(viewer.GripLine.Height, viewer.PauseDot.ActualHeight);
+        Assert.True(viewer.GripLine.TranslatePoint(new Point(0, 0), viewer.WidgetRoot).Y - dockTop >= 8);
+        Capture(viewer.WidgetRoot, "05-offline-zoom.png");
+        await WaitUntil(() => viewer.Minimap.Visibility == Visibility.Collapsed);
+
+        viewer.Surface.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+        { RoutedEvent = Mouse.MouseLeaveEvent });
+        Assert.False(viewer.Navigation.IsHitTestVisible);
+        Assert.True(viewer.FooterBridge.IsHitTestVisible);
+        Assert.Equal(Visibility.Visible, viewer.CloseDot.Visibility);
+        Wheel(viewer.Grip, 120);
+        var enlarged = Bounds(viewer);
+        var anchor = WindowPlacement.Anchor(before, VisualTreeHelper.GetDpi(viewer).DpiScaleY);
+        Assert.True(enlarged.Width > before.Width);
+        AssertAnchor(anchor, viewer);
+
+        await Task.Delay(2200);
+        Assert.Equal("01.webp", Picture(viewer));
+        Hover(viewer, false);
+        Assert.False(viewer.Footer.IsHitTestVisible);
+        Assert.False(viewer.FooterBridge.IsHitTestVisible);
+        Assert.Null(viewer.WidgetRoot.InputHitTest(new Point(viewer.WidgetRoot.ActualWidth / 2, viewer.Surface.ActualHeight + 2)));
+        await Task.Delay(800);
+        Assert.Equal("01.webp", Picture(viewer));
+        await WaitUntil(() => Picture(viewer) == "02.png");
+        AssertAnchor(anchor, viewer);
+        Assert.Equal(enlarged.Width, Bounds(viewer).Width);
+        Assert.Equal("默认色卡", Picture(placeholder));
+
+        Hover(viewer, true);
+        var source = PresentationSource.FromVisual(viewer);
+        Assert.NotNull(source);
+        viewer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Left)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        await WaitUntil(() => Picture(viewer) == "01.webp");
+        Assert.True(CanvasWidth(viewer) > viewer.Surface.ActualWidth);
+        await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
+
+        var settings = new AlbumSettingsWindow(app, app.Albums.Single(item => item.Id == albumId))
+        { Owner = viewer, ShowActivated = false };
+        settings.Show();
+        try
+        {
+            await WaitUntil(() => settings.Files.Items.Count == 3);
+            Assert.False(settings.Startup.IsEnabled);
+            await WaitUntil(() => settings.Files.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement row &&
+                row.DataContext?.GetType().GetProperty("Thumbnail")?.GetValue(row.DataContext) is BitmapSource);
+            Capture((FrameworkElement)settings.Content, "06-offline-settings.png", settings.Background);
+        }
+        finally { settings.Close(); }
+
+        HoverGrip(viewer);
+        AnswerClose(viewer, 7);
+        Assert.True(viewer.IsVisible);
+        Assert.True(placeholder.IsVisible);
+        AnswerClose(viewer, 6);
+        Assert.False(viewer.IsVisible);
+        Assert.True(placeholder.IsVisible);
+        await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
+        Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
+    }
+
+    private static double CanvasWidth(WidgetWindow view) => view.CanvasImage.Width;
+    private static string Picture(WidgetWindow view) => AutomationProperties.GetName(view.CanvasImage);
+    private static Rect Bounds(WidgetWindow view) => WindowPlacement.Bounds(new WindowInteropHelper(view).Handle);
+
+    private static void AssertAnchor(ScreenAnchor expected, WidgetWindow view)
+    {
+        var actual = WindowPlacement.Anchor(Bounds(view), VisualTreeHelper.GetDpi(view).DpiScaleY);
+        Assert.InRange(Math.Abs(actual.X - expected.X), 0, 1);
+        Assert.InRange(Math.Abs(actual.Y - expected.Y), 0, 1);
+    }
+
+    private static void Wheel(UIElement target, int delta) => target.RaiseEvent(new MouseWheelEventArgs(
+        Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = Mouse.MouseWheelEvent });
+
+    private static void Hover(WidgetWindow window, bool enter) => (enter ? window.Surface : window.WidgetRoot).RaiseEvent(new MouseEventArgs(
+        Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = enter ? Mouse.MouseEnterEvent : Mouse.MouseLeaveEvent });
+
+    private static void HoverGrip(WidgetWindow window) => window.Grip.RaiseEvent(new MouseEventArgs(
+        Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseEnterEvent });
+
+    private static async Task WaitUntil(Func<bool> ready)
+    {
+        var until = Environment.TickCount64 + 4600;
+        while (!ready())
+        {
+            if (Environment.TickCount64 > until)
+                throw new TimeoutException("窗口没有进入预期状态。");
+            await Task.Delay(25);
+        }
+    }
+
+    private static void Capture(FrameworkElement element, string name, Brush? background = null)
+    {
+        var directory = Environment.GetEnvironmentVariable("PICTURE_WIDGET_EVIDENCE_DIR");
+        if (directory is null)
+            return;
+        var visual = new DrawingVisual();
+        var bounds = new Rect(new Size(element.ActualWidth, element.ActualHeight));
+        using (var picture = visual.RenderOpen())
+        {
+            if (background is not null)
+                picture.DrawRectangle(background, null, bounds);
+            picture.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.Fill }, null, bounds);
+        }
+        var bitmap = new RenderTargetBitmap((int)bounds.Width, (int)bounds.Height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(Path.Combine(directory, name));
+        encoder.Save(stream);
+    }
+
+    private static void AnswerClose(WidgetWindow view, int answer)
+    {
+        var owner = new WindowInteropHelper(view).Handle;
+        var answered = false;
+        var watch = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(35) };
+        watch.Tick += (_, _) => EnumThreadWindows(GetCurrentThreadId(), (window, _) =>
+        {
+            if (GetWindow(window, 4) != owner)
+                return true;
+            var title = new StringBuilder(80);
+            GetWindowText(window, title, title.Capacity);
+            if (title.ToString() != "关闭挂件")
+                return true;
+            answered = PostMessage(window, 0x0111, (nint)answer, 0);
+            watch.Stop();
+            return false;
+        }, 0);
+        watch.Start();
+        try { view.CloseDot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+        finally { watch.Stop(); }
+        Assert.True(answered);
+    }
+
+    private delegate bool WindowCallback(nint window, nint data);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumThreadWindows(uint thread, WindowCallback callback, nint data);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindow(nint window, uint command);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(nint window, StringBuilder title, int count);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+}

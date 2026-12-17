@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/PictureViewWidget/PictureViewWidget.csproj" />
+  <Project Path="tests/PictureViewWidget.Tests/PictureViewWidget.Tests.csproj" />
+</Solution>

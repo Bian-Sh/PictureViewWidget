@@ -1,0 +1,47 @@
+# >>> Comet managed project state >>>
+!/.comet/
+/.comet/*
+!/.comet/config.yaml
+.comet-archive-staging/
+.*.comet-archive-cas-*
+.*.comet-runtime-migration.json*
+.*.comet-runtime-source-*
+.*.comet-runtime-stage-*
+**/comet/changes/*/runtime
+**/comet/archive/*/runtime
+**/.comet/run-state.json
+**/.comet/pending-action.json
+**/.comet/trajectory.jsonl
+**/.comet/context.md
+**/.comet/artifacts.json
+**/.comet/checkpoint.json
+**/.comet/skill-snapshots
+**/.comet/checks
+**/.comet/coordination.json
+**/.comet/subagent-progress.md
+.comet-state.lock
+.comet-state-transaction.json
+# <<< Comet managed project state <<<
+
+**/bin/
+**/obj/
+/.vs/
+/.worktree/
+/outputs/
+*.user
+
+# Comet 生成的平台适配副本不属于应用。
+/.agents/
+/.amazonq/
+/.claude/
+/.codebuddy/
+/.codex/
+/.devin/
+/.gemini/
+/.github/hooks/
+/.github/skills/comet/
+/.kiro/
+/.qoder/
+/.qwen/
+/.trae*/
+/.workbuddy/
