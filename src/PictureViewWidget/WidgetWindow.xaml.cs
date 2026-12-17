@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -13,7 +14,7 @@ namespace PictureViewWidget;
 
 public partial class WidgetWindow : Window
 {
-    private enum Drag { None, Pan, Box }
+    private enum Drag { None, Pan, Box, Map }
 
     private readonly App _app;
     private readonly AlbumState _album;
@@ -33,8 +34,12 @@ public partial class WidgetWindow : Window
     private bool _hovered, _canvasHovered, _menuOpen, _dialogOpen, _arranging, _moving, _closed, _startupReady;
     private Drag _drag;
     private Point _start, _last, _lastHovered = new(double.NaN, double.NaN);
+    private Point? _mapPointer;
+    private (Point Pointer, Point Origin)? _middleMove;
+    private (Point Pointer, Rect Bounds, Rect WorkArea, double Dpi)? _resize;
     private Rect _box = Rect.Empty;
     private Size? _targetCanvas;
+    private bool ManipulatingWindow => _moving || _middleMove is not null || _resize is not null;
 
     internal WidgetWindow(App app, AlbumState album)
     {
@@ -44,7 +49,11 @@ public partial class WidgetWindow : Window
         InitializeComponent();
         Display(_photo, null);
         _slide.Tick += (_, _) => { _slide.Stop(); Navigate(1); };
-        _mapIdle.Tick += (_, _) => HideMap();
+        _mapIdle.Tick += (_, _) =>
+        {
+            if (_drag == Drag.None && _mapPointer is null)
+                HideMap();
+        };
         _zoomIdle.Tick += (_, _) => HideZoom();
 
         SourceInitialized += (_, _) =>
@@ -55,7 +64,7 @@ public partial class WidgetWindow : Window
         };
         LocationChanged += (_, _) =>
         {
-            if (_startupReady && !_arranging && !_moving && WindowState == WindowState.Normal)
+            if (_startupReady && !_arranging && !ManipulatingWindow && WindowState == WindowState.Normal)
                 RememberAnchor();
         };
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Reflow));
@@ -199,11 +208,15 @@ public partial class WidgetWindow : Window
 
     private void Reflow()
     {
-        if (_hwnd == 0 || _closed || _arranging || WindowState != WindowState.Normal)
+        if (_hwnd == 0 || _closed || _arranging || ManipulatingWindow || WindowState != WindowState.Normal)
             return;
         var (area, dpi) = WindowPlacement.WorkArea(_album.Anchor);
         var anchor = _album.Anchor ?? new ScreenAnchor(area.Left + area.Width / 2, area.Top + area.Height * .73);
-        var target = WindowPlacement.Fit(_photo.OriginalSize, _album.Width, anchor, area, dpi);
+        ApplyBounds(WindowPlacement.Fit(_photo.OriginalSize, _album.Width, anchor, area, dpi), dpi);
+    }
+
+    private void ApplyBounds(Rect target, double dpi)
+    {
         _targetCanvas = new Size(target.Width / dpi, Math.Max(1, target.Height / dpi - WindowPlacement.DockHeight));
         _arranging = true;
         try { WindowPlacement.Apply(_hwnd, target); }
@@ -233,7 +246,7 @@ public partial class WidgetWindow : Window
 
     private void OnImageWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_drag == Drag.None && _viewport.ZoomAt(ClampPoint(e.GetPosition(ImageCanvas)), e.Delta))
+        if (_drag == Drag.None && !ManipulatingWindow && _viewport.ZoomAt(ClampPoint(e.GetPosition(ImageCanvas)), e.Delta))
         {
             RememberView();
             RenderView();
@@ -246,27 +259,28 @@ public partial class WidgetWindow : Window
     private void OnImageDown(object sender, MouseButtonEventArgs e)
     {
         var select = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
-        if (!select && !_viewport.CanPan)
+        if (_drag != Drag.None || ManipulatingWindow || (!select && !_viewport.CanPan) || !ImageCanvas.CaptureMouse())
             return;
-        _start = _last = ClampPoint(e.GetPosition(ImageCanvas));
+
+        BeginImageDrag(e.GetPosition(ImageCanvas), select);
+        e.Handled = true;
+    }
+
+    internal void BeginImageDrag(Point point, bool select)
+    {
+        _start = _last = ClampPoint(point);
         _drag = select ? Drag.Box : Drag.Pan;
         _box = select ? new Rect(_start, _start) : Rect.Empty;
-        if (!ImageCanvas.CaptureMouse())
-        {
-            CancelDrag();
-            return;
-        }
         if (select)
             Place(Selection, _box);
         else
             ImageCanvas.Cursor = Cursors.SizeAll;
         WakeMap();
-        e.Handled = true;
     }
 
     private void OnImageMove(object sender, MouseEventArgs e)
     {
-        if (_drag == Drag.None)
+        if (_drag is not (Drag.Pan or Drag.Box))
             return;
 
         var point = ClampPoint(e.GetPosition(ImageCanvas));
@@ -286,21 +300,35 @@ public partial class WidgetWindow : Window
 
     private void OnImageUp(object sender, MouseButtonEventArgs e)
     {
-        if (_drag == Drag.None)
+        if (_drag is not (Drag.Pan or Drag.Box))
             return;
         var changed = _drag == Drag.Box && _viewport.ZoomTo(new Rect(_start, ClampPoint(e.GetPosition(ImageCanvas))));
-        CancelDrag();
+        EndDrag(e.MouseDevice);
         if (changed)
             ShowZoom();
         RenderView();
-        WakeMap();
         e.Handled = true;
     }
 
     private void OnLostCapture(object sender, MouseEventArgs e)
     {
+        if (_drag != Drag.None)
+            EndDrag(e.MouseDevice);
+    }
+
+    private void EndDrag(MouseDevice mouse)
+    {
+        var onMap = Minimap.IsVisible && new Rect(Minimap.RenderSize).Contains(mouse.GetPosition(Minimap));
+        EndDragAt(mouse.GetPosition(Surface), onMap ? mouse.GetPosition(MapCanvas) : null);
+    }
+
+    internal void EndDragAt(Point canvasPoint, Point? mapPoint = null)
+    {
         CancelDrag();
+        SetCanvasHover(new Rect(_viewport.CanvasSize).Contains(canvasPoint));
+        _mapPointer = mapPoint;
         WakeMap();
+        RefreshControls();
     }
 
     private void CancelDrag()
@@ -313,6 +341,8 @@ public partial class WidgetWindow : Window
         ImageCanvas.Cursor = Cursors.Arrow;
         if (ImageCanvas.IsMouseCaptured)
             ImageCanvas.ReleaseMouseCapture();
+        if (Minimap.IsMouseCaptured)
+            Minimap.ReleaseMouseCapture();
         RememberView();
     }
 
@@ -342,10 +372,11 @@ public partial class WidgetWindow : Window
             SetHover(true);
             WakeMap();
         }
-        else if (_drag != Drag.Box)
+        else
         {
             _lastHovered = new Point(double.NaN, double.NaN);
-            HideMap();
+            if (_drag == Drag.None)
+                HideMap();
         }
         RefreshControls();
     }
@@ -358,7 +389,8 @@ public partial class WidgetWindow : Window
         if (inSurface && point != _lastHovered)
         {
             _lastHovered = point;
-            WakeMap();
+            if (_drag == Drag.None && _mapPointer is null)
+                WakeMap();
         }
     }
 
@@ -375,7 +407,7 @@ public partial class WidgetWindow : Window
         if (!hovered)
         {
             ConcealCloseDot();
-            if (_drag != Drag.Box)
+            if (_drag == Drag.None)
                 HideMap();
         }
         else
@@ -391,9 +423,14 @@ public partial class WidgetWindow : Window
         Navigation.IsHitTestVisible = showNavigation;
         Navigation.IsEnabled = showNavigation;
         Fade(Navigation, showNavigation ? 1 : 0);
-        PauseDot.Visibility = _hovered && _album.Play && hasNext ? Visibility.Visible : Visibility.Hidden;
+        var showResizeGrip = _canvasHovered || _resize is not null;
+        ResizeGrip.IsHitTestVisible = showResizeGrip;
+        ResizeGrip.IsEnabled = showResizeGrip;
+        Fade(ResizeGrip, showResizeGrip ? 1 : 0);
+        var interacting = _hovered || _drag != Drag.None || ManipulatingWindow || _dialogOpen || _menuOpen;
+        PausedNotice.Visibility = interacting && _album.Play && hasNext ? Visibility.Visible : Visibility.Collapsed;
         _slide.Stop();
-        if (hasNext && _album.Play && !_hovered && !_dialogOpen && !_menuOpen && _load is null)
+        if (hasNext && _album.Play && !interacting && _load is null)
         {
             _slide.Interval = TimeSpan.FromSeconds(_album.Seconds);
             _slide.Start();
@@ -425,7 +462,8 @@ public partial class WidgetWindow : Window
 
     private void WakeMap()
     {
-        if (_drag != Drag.Box && (!_canvasHovered || !_viewport.ShowMinimap(VisualTreeHelper.GetDpi(this).DpiScaleX)))
+        if (_drag != Drag.Box && ((!_canvasHovered && _drag == Drag.None) ||
+            !_viewport.ShowMinimap(VisualTreeHelper.GetDpi(this).DpiScaleX)))
         {
             HideMap();
             return;
@@ -433,32 +471,80 @@ public partial class WidgetWindow : Window
         Minimap.Visibility = Visibility.Visible;
         RenderMap();
         _mapIdle.Stop();
-        if (_drag != Drag.Box)
+        if (_drag == Drag.None && _mapPointer is null)
             _mapIdle.Start();
     }
+
+    private void OnMapMove(object sender, MouseEventArgs e)
+    {
+        if (_drag is Drag.None or Drag.Map)
+            TrackMap(e.GetPosition(MapCanvas), _drag == Drag.Map);
+    }
+
+    private void OnMapLeave(object sender, MouseEventArgs e)
+    {
+        if (_drag != Drag.None)
+            return;
+        _mapPointer = null;
+        if (Minimap.IsVisible)
+            WakeMap();
+    }
+
+    private void OnMapDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_drag != Drag.None || ManipulatingWindow)
+            return;
+        if (Minimap.CaptureMouse())
+            _drag = Drag.Map;
+        TrackMap(e.GetPosition(MapCanvas), true);
+        e.Handled = true;
+    }
+
+    private void OnMapUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_drag != Drag.Map)
+            return;
+        TrackMap(e.GetPosition(MapCanvas), true);
+        EndDrag(e.MouseDevice);
+        e.Handled = true;
+    }
+
+    internal void TrackMap(Point point, bool commit)
+    {
+        _mapPointer = point;
+        if (commit && _viewport.CenterOn(MapToSource(point)))
+        {
+            RenderView();
+            if (_drag == Drag.None)
+                RememberView();
+        }
+        WakeMap();
+    }
+
+    private Point MapToSource(Point point) => new(point.X * _viewport.ImageSize.Width / MapCanvas.Width,
+        point.Y * _viewport.ImageSize.Height / MapCanvas.Height);
 
     private void RenderMap()
     {
         var source = _viewport.ImageSize;
-        var mapHeight = Math.Clamp(_viewport.CanvasSize.Height / 2 - 42, 16, 91);
-        var factor = Math.Min(111 / source.Width, mapHeight / source.Height);
+        var mapHeight = Math.Clamp(_viewport.CanvasSize.Height / 2 - 42, 16, 118);
+        var factor = Math.Min(144 / source.Width, mapHeight / source.Height);
         MapCanvas.Width = Math.Max(1, source.Width * factor);
         MapCanvas.Height = Math.Max(1, source.Height * factor);
         Place(MapImage, new Rect(0, 0, MapCanvas.Width, MapCanvas.Height));
-        var visible = Project(_viewport.VisibleSource, factor);
+        var scale = new Vector(MapCanvas.Width / source.Width, MapCanvas.Height / source.Height);
+        var visible = Project(_viewport.VisibleSource, scale);
         Place(MapCurrentOutline, visible);
         Place(MapCurrent, visible);
-
-        var preview = _drag == Drag.Box ? _viewport.ToSource(_box) : new Rect(source);
-        var marker = Project(preview, factor);
-        if (_drag != Drag.Box && marker.Width > 4 && marker.Height > 4)
-            marker.Inflate(-2, -2);
-        Place(MapPreview, marker);
+        Place(MapSelection, _drag == Drag.Box ? Project(_viewport.ToSource(_box), scale) : Rect.Empty);
+        Place(MapPreview, _mapPointer is { } point && _drag is (Drag.None or Drag.Map)
+            ? Project(_viewport.PreviewAt(MapToSource(point)), scale) : Rect.Empty);
     }
 
     private void HideMap()
     {
         _mapIdle.Stop();
+        _mapPointer = null;
         Minimap.Visibility = Visibility.Collapsed;
     }
 
@@ -490,28 +576,123 @@ public partial class WidgetWindow : Window
 
     private void OnGripDown(object sender, MouseButtonEventArgs e)
     {
-        if (Mouse.LeftButton != MouseButtonState.Pressed)
+        if (Mouse.LeftButton != MouseButtonState.Pressed || _drag != Drag.None || ManipulatingWindow)
             return;
 
         _moving = true;
+        RefreshControls();
         try { DragMove(); }
         finally
         {
             _moving = false;
             RememberAnchor();
+            RefreshControls();
         }
         e.Handled = true;
     }
 
-    private void OnGripWheel(object sender, MouseWheelEventArgs e)
+    private void OnWidgetDown(object sender, MouseButtonEventArgs e)
     {
-        var (work, dpi) = WindowPlacement.WorkArea(_album.Anchor);
-        var width = Math.Min(_album.Width, work.Width / dpi) * Math.Pow(1.09, e.Delta / 120d);
-        _album.Width = Math.Clamp(width, Math.Min(240, work.Width / dpi), work.Width / dpi);
-        Reflow();
-        _app.SaveSoon();
+        if (e.ChangedButton != MouseButton.Middle || ManipulatingWindow || _drag != Drag.None || !WidgetRoot.CaptureMouse())
+            return;
+        BeginMiddleMove(ScreenPointer(e.MouseDevice));
         e.Handled = true;
     }
+
+    private void OnWidgetMove(object sender, MouseEventArgs e)
+    {
+        if (_middleMove is null)
+            return;
+        MoveWithMiddleButton(ScreenPointer(e.MouseDevice));
+        e.Handled = true;
+    }
+
+    private void OnWidgetUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || _middleMove is null)
+            return;
+        MoveWithMiddleButton(ScreenPointer(e.MouseDevice));
+        EndMiddleMove();
+        e.Handled = true;
+    }
+
+    private void OnWidgetLostCapture(object sender, MouseEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, WidgetRoot))
+            EndMiddleMove();
+    }
+
+    internal void BeginMiddleMove(Point pointer)
+    {
+        var bounds = WindowPlacement.Bounds(_hwnd);
+        if (bounds.IsEmpty)
+        {
+            if (WidgetRoot.IsMouseCaptured)
+                WidgetRoot.ReleaseMouseCapture();
+            return;
+        }
+        _middleMove = (pointer, bounds.TopLeft);
+        WidgetRoot.Cursor = Cursors.SizeAll;
+        RefreshControls();
+    }
+
+    internal void MoveWithMiddleButton(Point pointer)
+    {
+        if (_middleMove is { } drag)
+            WindowPlacement.Move(_hwnd, drag.Origin + (pointer - drag.Pointer));
+    }
+
+    internal void EndMiddleMove()
+    {
+        if (_middleMove is null)
+            return;
+        _middleMove = null;
+        WidgetRoot.Cursor = null;
+        if (WidgetRoot.IsMouseCaptured)
+            WidgetRoot.ReleaseMouseCapture();
+        RememberAnchor();
+        RefreshControls();
+    }
+
+    private void OnResizeStarted(object sender, DragStartedEventArgs e)
+    {
+        if (!BeginResize(ScreenPointer(Mouse.PrimaryDevice)))
+            ResizeGrip.CancelDrag();
+    }
+
+    private void OnResizeDelta(object sender, DragDeltaEventArgs e) => ResizeTo(ScreenPointer(Mouse.PrimaryDevice));
+    private void OnResizeCompleted(object sender, DragCompletedEventArgs e) => EndResize();
+
+    internal bool BeginResize(Point pointer)
+    {
+        if (ManipulatingWindow || _drag != Drag.None || WindowPlacement.Bounds(_hwnd) is not { IsEmpty: false } bounds)
+            return false;
+        var (work, dpi) = WindowPlacement.WorkArea(new ScreenAnchor(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2));
+        _resize = (pointer, bounds, work, dpi);
+        RefreshControls();
+        return true;
+    }
+
+    internal void ResizeTo(Point pointer)
+    {
+        if (_resize is not { } drag)
+            return;
+        var width = (drag.Bounds.Width + pointer.X - drag.Pointer.X) / drag.Dpi;
+        var target = WindowPlacement.ResizeFromCorner(_photo.OriginalSize, width, drag.Bounds.TopLeft, drag.WorkArea, drag.Dpi);
+        _album.Width = target.Width / drag.Dpi;
+        ApplyBounds(target, drag.Dpi);
+    }
+
+    internal void EndResize()
+    {
+        if (_resize is null)
+            return;
+        _resize = null;
+        RememberAnchor();
+        RefreshControls();
+    }
+
+    private Point ScreenPointer(MouseDevice mouse) => WidgetRoot.PointToScreen(mouse.GetPosition(WidgetRoot));
 
     private void OnPrevious(object sender, RoutedEventArgs e) => Navigate(-1);
     private void OnNext(object sender, RoutedEventArgs e) => Navigate(1);
@@ -616,7 +797,7 @@ public partial class WidgetWindow : Window
                 case Key.Left: Navigate(-1); break;
                 case Key.Right: Navigate(1); break;
                 case Key.Home: ResetView(); break;
-                case Key.Escape when _drag != Drag.None: CancelDrag(); WakeMap(); break;
+                case Key.Escape when _drag != Drag.None: EndDrag(Mouse.PrimaryDevice); break;
                 default: return;
             }
         }
@@ -649,8 +830,8 @@ public partial class WidgetWindow : Window
 
     private static int Wrap(int index, int count) => (index + count) % count;
 
-    private static Rect Project(Rect rect, double factor) => rect.IsEmpty ? rect :
-        new Rect(rect.X * factor, rect.Y * factor, rect.Width * factor, rect.Height * factor);
+    private static Rect Project(Rect rect, Vector scale) => rect.IsEmpty ? rect :
+        new Rect(rect.X * scale.X, rect.Y * scale.Y, rect.Width * scale.X, rect.Height * scale.Y);
 
     private static void Place(FrameworkElement element, Rect rect)
     {

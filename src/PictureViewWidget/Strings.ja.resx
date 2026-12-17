@@ -11,8 +11,9 @@
   <data name="Previous" xml:space="preserve"><value>前の画像</value></data>
   <data name="Next" xml:space="preserve"><value>次の画像</value></data>
   <data name="Minimap" xml:space="preserve"><value>画像のミニマップ</value></data>
-  <data name="Paused" xml:space="preserve"><value>スライドショーを一時停止中</value></data>
-  <data name="GripTip" xml:space="preserve"><value>ドラッグで移動 · ホイールで幅を調整</value></data>
+  <data name="Paused" xml:space="preserve"><value>操作中のためスライドショーを一時停止</value></data>
+  <data name="GripTip" xml:space="preserve"><value>ドラッグでウィジェットを移動</value></data>
+  <data name="ResizeCanvas" xml:space="preserve"><value>ドラッグでサイズを変更</value></data>
   <data name="GripName" xml:space="preserve"><value>ウィジェットのハンドル</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>このウィジェットを閉じる</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>ウィジェットを閉じる</value></data>

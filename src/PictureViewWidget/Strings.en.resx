@@ -11,8 +11,9 @@
   <data name="Previous" xml:space="preserve"><value>Previous image</value></data>
   <data name="Next" xml:space="preserve"><value>Next image</value></data>
   <data name="Minimap" xml:space="preserve"><value>Image minimap</value></data>
-  <data name="Paused" xml:space="preserve"><value>Slideshow paused</value></data>
-  <data name="GripTip" xml:space="preserve"><value>Drag to move · Scroll to change width</value></data>
+  <data name="Paused" xml:space="preserve"><value>Slideshow paused while you interact</value></data>
+  <data name="GripTip" xml:space="preserve"><value>Drag to move the widget</value></data>
+  <data name="ResizeCanvas" xml:space="preserve"><value>Drag to resize the widget</value></data>
   <data name="GripName" xml:space="preserve"><value>Widget handle</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>Close this widget</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>Close widget</value></data>

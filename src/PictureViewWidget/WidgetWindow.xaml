@@ -34,7 +34,8 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <Grid x:Name="WidgetRoot" MouseLeave="OnWidgetLeave">
+    <Grid x:Name="WidgetRoot" MouseLeave="OnWidgetLeave" PreviewMouseDown="OnWidgetDown"
+          PreviewMouseMove="OnWidgetMove" PreviewMouseUp="OnWidgetUp" LostMouseCapture="OnWidgetLostCapture">
     <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="26" /></Grid.RowDefinitions>
     <Grid x:Name="Surface" Background="#181A19" ClipToBounds="True" SizeChanged="OnCanvasSize"
           MouseEnter="OnSurfaceEnter" MouseLeave="OnSurfaceLeave" MouseMove="OnSurfaceMove"
@@ -81,15 +82,41 @@
         </Border>
 
         <Border x:Name="Minimap" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Margin="0,0,12,12" Padding="2" BorderThickness="1" BorderBrush="#CCFFFFFF" CornerRadius="3"
-                Background="#B5212321" IsHitTestVisible="False" AutomationProperties.Name="{DynamicResource Minimap}">
-            <Canvas x:Name="MapCanvas" ClipToBounds="True">
+                Margin="0,0,36,12" Padding="2" BorderThickness="1" BorderBrush="#CCFFFFFF" CornerRadius="3"
+                Background="#B5212321" Cursor="Cross" AutomationProperties.Name="{DynamicResource Minimap}"
+                MouseEnter="OnMapMove" MouseMove="OnMapMove" MouseLeave="OnMapLeave"
+                MouseLeftButtonDown="OnMapDown" MouseLeftButtonUp="OnMapUp" MouseWheel="OnImageWheel"
+                LostMouseCapture="OnLostCapture">
+            <Canvas x:Name="MapCanvas" ClipToBounds="True" IsHitTestVisible="False">
                 <Image x:Name="MapImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
                 <Rectangle x:Name="MapCurrentOutline" Stroke="#E11C1D1C" StrokeThickness="3" />
                 <Rectangle x:Name="MapCurrent" Stroke="White" StrokeThickness="1.25" />
+                <Rectangle x:Name="MapSelection" Stroke="#FF8ACDFA" StrokeThickness="1.25" Fill="#204C9DCE" />
                 <Rectangle x:Name="MapPreview" Stroke="#FFFFDC87" StrokeThickness="1.25" StrokeDashArray="3 2" />
             </Canvas>
         </Border>
+
+        <Border x:Name="PausedNotice" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left"
+                VerticalAlignment="Top" Margin="12" Padding="8,4" CornerRadius="5" Background="#AA202220">
+            <TextBlock Text="{DynamicResource Paused}" TextWrapping="Wrap" Foreground="White" FontSize="12" />
+        </Border>
+
+        <Thumb x:Name="ResizeGrip" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2"
+               Cursor="SizeNWSE" Opacity="0" IsEnabled="False" IsHitTestVisible="False"
+               DragStarted="OnResizeStarted" DragDelta="OnResizeDelta" DragCompleted="OnResizeCompleted"
+               ToolTip="{DynamicResource ResizeCanvas}" AutomationProperties.Name="{DynamicResource ResizeCanvas}">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Grid Background="Transparent">
+                        <Canvas Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"
+                                IsHitTestVisible="False">
+                            <Canvas.Effect><DropShadowEffect BlurRadius="3" ShadowDepth="1" Opacity="0.75" /></Canvas.Effect>
+                            <Path Fill="White" Data="M 11,2 H 13 V 4 H 11 Z M 8,5 H 10 V 7 H 8 Z M 11,5 H 13 V 7 H 11 Z M 5,8 H 7 V 10 H 5 Z M 8,8 H 10 V 10 H 8 Z M 11,8 H 13 V 10 H 11 Z M 2,11 H 4 V 13 H 2 Z M 5,11 H 7 V 13 H 5 Z M 8,11 H 10 V 13 H 8 Z M 11,11 H 13 V 13 H 11 Z" />
+                        </Canvas>
+                    </Grid>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
     </Grid>
 
     <Grid x:Name="FooterBridge" Grid.Row="1" Width="132" HorizontalAlignment="Center" IsHitTestVisible="False">
@@ -99,18 +126,9 @@
                 <ColumnDefinition Width="72" />
                 <ColumnDefinition Width="18" />
             </Grid.ColumnDefinitions>
-            <Viewbox x:Name="PauseDot" Grid.Column="0" Visibility="Hidden"
-                     Width="{Binding Height, ElementName=GripLine}" Height="{Binding Height, ElementName=GripLine}"
-                     VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.Name="{DynamicResource Paused}">
-                <Grid Width="10" Height="10">
-                    <Ellipse Fill="#FAFFFFFF" />
-                    <Path Data="M 3.6,2.8 V 7.2 M 6.4,2.8 V 7.2" Stroke="#454747" StrokeThickness="1.25"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                </Grid>
-            </Viewbox>
             <StackPanel x:Name="GripZone" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" MouseLeave="OnGripLeave">
                 <Border x:Name="Grip" Width="72" Height="18" VerticalAlignment="Center" Background="Transparent" Cursor="SizeAll"
-                        MouseEnter="OnGripEnter" MouseLeftButtonDown="OnGripDown" MouseWheel="OnGripWheel"
+                        MouseEnter="OnGripEnter" MouseLeftButtonDown="OnGripDown"
                         ToolTipService.InitialShowDelay="650" ToolTip="{DynamicResource GripTip}"
                         AutomationProperties.Name="{DynamicResource GripName}">
                     <Border x:Name="GripLine" Width="62" Height="5" Background="#FAFFFFFF" CornerRadius="4"

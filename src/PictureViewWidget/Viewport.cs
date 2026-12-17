@@ -62,6 +62,27 @@ internal sealed class Viewport
             });
     }
 
+    public Rect PreviewAt(Point sourcePoint)
+    {
+        var size = VisibleSource.Size;
+        return new Rect(
+            Math.Clamp(sourcePoint.X - size.Width / 2, 0, Math.Max(0, ImageSize.Width - size.Width)),
+            Math.Clamp(sourcePoint.Y - size.Height / 2, 0, Math.Max(0, ImageSize.Height - size.Height)),
+            size.Width, size.Height);
+    }
+
+    public bool CenterOn(Point sourcePoint)
+    {
+        var preview = PreviewAt(sourcePoint);
+        var before = State;
+        Apply(before with
+        {
+            CenterX = (preview.X + preview.Width / 2) / ImageSize.Width,
+            CenterY = (preview.Y + preview.Height / 2) / ImageSize.Height
+        });
+        return State != before;
+    }
+
     public bool ZoomTo(Rect region)
     {
         var source = ToSource(region);

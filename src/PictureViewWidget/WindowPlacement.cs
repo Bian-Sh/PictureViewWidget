@@ -10,10 +10,26 @@ internal static class WindowPlacement
 
     public static Rect Fit(Size photo, double widthDip, ScreenAnchor anchor, Rect workArea, double dpi)
     {
-        var width = Math.Min(workArea.Width, Math.Round(Math.Max(240, widthDip) * dpi));
-        var height = Math.Min(workArea.Height, Math.Round(Math.Max(152 * dpi, width * photo.Height / photo.Width) + DockHeight * dpi));
-        return new Rect(Math.Clamp(Math.Round(anchor.X - width / 2), workArea.Left, workArea.Right - width),
-            Math.Clamp(Math.Round(anchor.Y + GripInset * dpi - height), workArea.Top, workArea.Bottom - height), width, height);
+        var size = Measure(photo, widthDip, workArea.Size, dpi);
+        return new Rect(Math.Clamp(Math.Round(anchor.X - size.Width / 2), workArea.Left, workArea.Right - size.Width),
+            Math.Clamp(Math.Round(anchor.Y + GripInset * dpi - size.Height), workArea.Top, workArea.Bottom - size.Height),
+            size.Width, size.Height);
+    }
+
+    public static Rect ResizeFromCorner(Size photo, double widthDip, Point origin, Rect workArea, double dpi)
+    {
+        var minWidth = Math.Min(workArea.Width, Math.Round(240 * dpi));
+        var minHeight = Math.Min(workArea.Height, Math.Round((152 + DockHeight) * dpi));
+        var left = Math.Clamp(origin.X, workArea.Left, workArea.Right - minWidth);
+        var top = Math.Clamp(origin.Y, workArea.Top, workArea.Bottom - minHeight);
+        return new Rect(new Point(left, top), Measure(photo, widthDip, new Size(workArea.Right - left, workArea.Bottom - top), dpi));
+    }
+
+    private static Size Measure(Size photo, double widthDip, Size available, double dpi)
+    {
+        var width = Math.Min(available.Width, Math.Round(Math.Max(240, widthDip) * dpi));
+        var height = Math.Min(available.Height, Math.Round(Math.Max(152 * dpi, width * photo.Height / photo.Width) + DockHeight * dpi));
+        return new Size(width, height);
     }
 
     public static ScreenAnchor Anchor(Rect rect, double dpi) => new(rect.Left + rect.Width / 2, rect.Bottom - GripInset * dpi);
@@ -32,6 +48,9 @@ internal static class WindowPlacement
 
     public static void Apply(nint window, Rect rect) =>
         SetWindowPos(window, 0, (int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height, 0x0014);
+
+    public static void Move(nint window, Point origin) =>
+        SetWindowPos(window, 0, (int)Math.Round(origin.X), (int)Math.Round(origin.Y), 0, 0, 0x0015);
 
     public static void ClearFrame(nint window)
     {

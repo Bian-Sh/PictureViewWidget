@@ -11,8 +11,9 @@
   <data name="Previous" xml:space="preserve"><value>上一張</value></data>
   <data name="Next" xml:space="preserve"><value>下一張</value></data>
   <data name="Minimap" xml:space="preserve"><value>取景小地圖</value></data>
-  <data name="Paused" xml:space="preserve"><value>幻燈片已暫停</value></data>
-  <data name="GripTip" xml:space="preserve"><value>拖曳以移動小工具 · 滾動滾輪調整寬度</value></data>
+  <data name="Paused" xml:space="preserve"><value>操作中，幻燈片暫停播放</value></data>
+  <data name="GripTip" xml:space="preserve"><value>拖曳以移動小工具</value></data>
+  <data name="ResizeCanvas" xml:space="preserve"><value>拖曳以調整小工具大小</value></data>
   <data name="GripName" xml:space="preserve"><value>小工具橫桿</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>關閉這個小工具</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>關閉小工具</value></data>

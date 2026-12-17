@@ -73,6 +73,40 @@ public sealed class ViewportTests
     }
 
     [Fact]
+    public void MinimapPreviewKeepsVisibleSizeWithoutChangingTheViewUntilCommit()
+    {
+        var view = Create();
+        view.Open(view.ImageSize, new ViewState(2, .5, .5));
+        var before = view.VisibleSource;
+        var pointer = new Point(800, 500);
+
+        var preview = view.PreviewAt(pointer);
+        Assert.Equal(before.Size, preview.Size);
+        Assert.Equal(before, view.VisibleSource);
+        Assert.Equal(new Point(500, 300), preview.Location);
+
+        Assert.True(view.CenterOn(pointer));
+        Assert.Equal(preview, view.VisibleSource);
+        Assert.Equal(2, view.State.Zoom);
+        Assert.False(view.CenterOn(pointer));
+    }
+
+    [Fact]
+    public void MinimapPreviewClampsToImageEdgesAndCannotPanAnEntirelyVisibleAxis()
+    {
+        var view = new Viewport();
+        view.Open(new Size(400, 1600), new ViewState(2, .5, .5), new Size(480, 600));
+
+        var start = view.PreviewAt(new Point(-70, -300));
+        var end = view.PreviewAt(new Point(900, 2200));
+        Assert.Equal(new Rect(0, 0, 400, 800), start);
+        Assert.Equal(new Rect(0, 800, 400, 800), end);
+        Assert.True(view.CenterOn(new Point(900, 2200)));
+        Assert.Equal(end, view.VisibleSource);
+        Assert.Equal(.5, view.State.CenterX);
+    }
+
+    [Fact]
     public void WindowResizeAndPhotoSwitchHoldTheSamePhysicalBottomAnchor()
     {
         var work = new Rect(-1920, 0, 1920, 1080);
@@ -93,6 +127,22 @@ public sealed class ViewportTests
         var constrained = WindowPlacement.Fit(new Size(40, 4000), 480, anchor, work, 1.25);
         Assert.Equal(work.Height, constrained.Height);
         Assert.True(work.Contains(constrained));
+    }
+
+    [Fact]
+    public void CornerResizeKeepsTheTopLeftAndDerivesHeightFromThePhoto()
+    {
+        var work = new Rect(-1400, 0, 1400, 1000);
+        var origin = new Point(-1000, 170);
+        var landscape = WindowPlacement.ResizeFromCorner(new Size(1200, 800), 480, origin, work, 1.25);
+        Assert.Equal(origin, landscape.TopLeft);
+        Assert.Equal(600, landscape.Width);
+        Assert.Equal(Math.Round(400 + WindowPlacement.DockHeight * 1.25), landscape.Height);
+
+        var constrained = WindowPlacement.ResizeFromCorner(new Size(500, 1800), 2000, origin, work, 1.25);
+        Assert.Equal(origin, constrained.TopLeft);
+        Assert.Equal(work.Right, constrained.Right);
+        Assert.Equal(work.Bottom, constrained.Bottom);
     }
 
     private static Viewport Create()

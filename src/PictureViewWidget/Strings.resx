@@ -11,8 +11,9 @@
   <data name="Previous" xml:space="preserve"><value>上一张</value></data>
   <data name="Next" xml:space="preserve"><value>下一张</value></data>
   <data name="Minimap" xml:space="preserve"><value>取景小地图</value></data>
-  <data name="Paused" xml:space="preserve"><value>轮播已暂停</value></data>
-  <data name="GripTip" xml:space="preserve"><value>拖动移动挂件 · 滚轮调整宽度</value></data>
+  <data name="Paused" xml:space="preserve"><value>用户操作中，轮播暂停</value></data>
+  <data name="GripTip" xml:space="preserve"><value>拖动移动挂件</value></data>
+  <data name="ResizeCanvas" xml:space="preserve"><value>拖动调整挂件大小</value></data>
   <data name="GripName" xml:space="preserve"><value>挂件横杆</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>关闭此挂件</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>关闭挂件</value></data>

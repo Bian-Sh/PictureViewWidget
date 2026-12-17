@@ -98,7 +98,10 @@ public sealed class WidgetUiTests
         Assert.Equal(Visibility.Hidden, placeholder.EmptyPromptContent.Visibility);
         await WaitUntil(() => placeholder.EmptyPromptContent.Visibility == Visibility.Visible && placeholder.ZoomBadge.Opacity == 0);
         Assert.True(viewer.Navigation.IsHitTestVisible);
-        Assert.Equal(Visibility.Visible, viewer.PauseDot.Visibility);
+        Assert.Equal(Visibility.Visible, viewer.PausedNotice.Visibility);
+        Assert.Equal("用户操作中，轮播暂停", ((TextBlock)viewer.PausedNotice.Child).Text);
+        Assert.False(viewer.PausedNotice.IsHitTestVisible);
+        Assert.True(viewer.ResizeGrip.IsHitTestVisible);
         var dockTop = viewer.FooterBridge.TranslatePoint(new Point(0, 0), viewer.WidgetRoot).Y;
         Assert.Equal(viewer.Surface.ActualHeight, dockTop, 5);
         var centerGap = new Point(viewer.WidgetRoot.ActualWidth / 2, dockTop + 2);
@@ -114,20 +117,38 @@ public sealed class WidgetUiTests
         Assert.Equal(before, Bounds(viewer));
         await Task.Delay(180);
         Assert.Equal(7d, viewer.GripLine.Height);
-        Assert.Equal(viewer.GripLine.Height, viewer.PauseDot.ActualHeight);
         Assert.True(viewer.GripLine.TranslatePoint(new Point(0, 0), viewer.WidgetRoot).Y - dockTop >= 8);
-        Capture(viewer.WidgetRoot, "05-offline-zoom.png");
+        await CheckMinimap(viewer);
         await WaitUntil(() => viewer.Minimap.Visibility == Visibility.Collapsed);
 
         viewer.Surface.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
         { RoutedEvent = Mouse.MouseLeaveEvent });
         Assert.False(viewer.Navigation.IsHitTestVisible);
+        Assert.False(viewer.ResizeGrip.IsHitTestVisible);
         Assert.True(viewer.FooterBridge.IsHitTestVisible);
         Assert.Equal(Visibility.Visible, viewer.CloseDot.Visibility);
         Wheel(viewer.Grip, 120);
+        Assert.Equal(before, Bounds(viewer));
+
+        Hover(viewer, true);
+        var corner = before.BottomRight;
+        Assert.True(viewer.BeginResize(corner));
+        viewer.ResizeTo(corner + new Vector(46, 30));
+        viewer.EndResize();
         var enlarged = Bounds(viewer);
-        var anchor = WindowPlacement.Anchor(before, VisualTreeHelper.GetDpi(viewer).DpiScaleY);
         Assert.True(enlarged.Width > before.Width);
+        Assert.True(enlarged.Height > before.Height);
+        Assert.Equal(before.TopLeft, enlarged.TopLeft);
+
+        var pointer = enlarged.TopLeft + new Vector(120, 100);
+        var distance = new Vector(35, 32);
+        viewer.BeginMiddleMove(pointer);
+        viewer.MoveWithMiddleButton(pointer + distance);
+        viewer.EndMiddleMove();
+        var moved = Bounds(viewer);
+        Assert.Equal(enlarged.TopLeft + distance, moved.TopLeft);
+        Assert.Equal(enlarged.Size, moved.Size);
+        var anchor = WindowPlacement.Anchor(moved, VisualTreeHelper.GetDpi(viewer).DpiScaleY);
         AssertAnchor(anchor, viewer);
 
         await Task.Delay(2200);
@@ -135,6 +156,7 @@ public sealed class WidgetUiTests
         Hover(viewer, false);
         Assert.False(viewer.Footer.IsHitTestVisible);
         Assert.False(viewer.FooterBridge.IsHitTestVisible);
+        Assert.Equal(Visibility.Collapsed, viewer.PausedNotice.Visibility);
         Assert.Null(viewer.WidgetRoot.InputHitTest(new Point(viewer.WidgetRoot.ActualWidth / 2, viewer.Surface.ActualHeight + 2)));
         await Task.Delay(800);
         Assert.Equal("01.webp", Picture(viewer));
@@ -180,6 +202,50 @@ public sealed class WidgetUiTests
         await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
         Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
     }
+
+    private static async Task CheckMinimap(WidgetWindow window)
+    {
+        window.UpdateLayout();
+        Assert.True(window.Minimap.IsHitTestVisible);
+        Assert.InRange(window.MapCanvas.Width, 140, 144);
+        var mapRight = window.Minimap.TranslatePoint(new Point(window.Minimap.ActualWidth, 0), window.Surface).X;
+        var resizeLeft = window.ResizeGrip.TranslatePoint(new Point(), window.Surface).X;
+        Assert.True(mapRight < resizeLeft);
+        var initial = Frame(window.MapCurrent);
+        var corner = new Point(window.MapCanvas.Width - 1, window.MapCanvas.Height - 1);
+        window.TrackMap(corner, commit: false);
+        var preview = Frame(window.MapPreview);
+        Assert.NotEqual(initial.Location, preview.Location);
+        Assert.Equal(initial, Frame(window.MapCurrent));
+        Assert.Equal(initial.Size, preview.Size);
+        Assert.Equal(window.MapCanvas.Width, preview.Right, 5);
+        Assert.Equal(window.MapCanvas.Height, preview.Bottom, 5);
+        window.UpdateLayout();
+        Capture(window.WidgetRoot, "07-minimap-preview.png");
+
+        window.TrackMap(corner, commit: true);
+        Assert.Equal(preview.X, Frame(window.MapCurrent).X, 5);
+        Assert.Equal(preview.Y, Frame(window.MapCurrent).Y, 5);
+        window.TrackMap(new Point(1, 1), commit: true);
+        Assert.Equal(0, Frame(window.MapCurrent).X, 5);
+        Assert.Equal(0, Frame(window.MapCurrent).Y, 5);
+        Assert.Equal(initial.Width, Frame(window.MapCurrent).Width, 5);
+        Assert.Equal(initial.Height, Frame(window.MapCurrent).Height, 5);
+
+        window.BeginImageDrag(new Point(80, 80), select: false);
+        Hover(window, false);
+        await Task.Delay(1350);
+        Assert.Equal(Visibility.Visible, window.Minimap.Visibility);
+        window.EndDragAt(new Point(-10, 80));
+        Assert.Equal(Visibility.Collapsed, window.Minimap.Visibility);
+
+        Hover(window, true);
+        HoverGrip(window);
+        Assert.Equal(Visibility.Visible, window.Minimap.Visibility);
+    }
+
+    private static Rect Frame(FrameworkElement rectangle) => new(Canvas.GetLeft(rectangle), Canvas.GetTop(rectangle),
+        rectangle.Width, rectangle.Height);
 
     private static double CanvasWidth(WidgetWindow view) => view.CanvasImage.Width;
     private static string Picture(WidgetWindow view) => AutomationProperties.GetName(view.CanvasImage);
