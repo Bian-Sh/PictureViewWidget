@@ -15,6 +15,7 @@ public partial class App : Application
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private LibraryStore? _store;
     private LibraryState _library = new();
+    private ResourceDictionary? _localeResources;
     private Mutex? _instance;
     private bool _ownsInstance;
     private bool _dirty;
@@ -29,6 +30,7 @@ public partial class App : Application
     internal bool IsExiting { get; private set; }
     internal bool CanChangeStartup { get; private set; }
     internal IReadOnlyList<AlbumState> Albums => _library.Albums;
+    internal string Language => _library.Language;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -56,6 +58,8 @@ public partial class App : Application
 
         _store = new LibraryStore(directory);
         _library = _store.Load();
+        _library.Language = UiText.Normalize(_library.Language);
+        ApplyLanguageResources();
         Placeholder = AlbumImages.ColorCard();
         _saveTimer.Tick += (_, _) => SaveNow();
         var open = _library.Albums.Where(album => album.IsOpen).ToList();
@@ -72,6 +76,39 @@ public partial class App : Application
             foreach (var album in open)
                 OpenAlbum(album, activate: false);
         }
+    }
+
+    internal string Text(string key, params object[] values) => UiText.Get(Language, key, values);
+
+    internal string? SelectFolder(Window owner, string? currentFolder)
+    {
+        var picker = new OpenFolderDialog { Title = Text("SelectFolder"), Multiselect = false };
+        if (Directory.Exists(currentFolder))
+            picker.InitialDirectory = currentFolder;
+        return picker.ShowDialog(owner) == true ? picker.FolderName : null;
+    }
+
+    internal void SetLanguage(string language)
+    {
+        language = UiText.Normalize(language);
+        if (Language == language)
+            return;
+        _library.Language = language;
+        ApplyLanguageResources();
+        foreach (var window in _windows.Values)
+            window.UpdateLocalizedTitle();
+        SaveSoon();
+    }
+
+    private void ApplyLanguageResources()
+    {
+        var dictionaries = Resources.MergedDictionaries;
+        var localized = UiText.CreateResources(Language);
+        if (_localeResources is null)
+            dictionaries.Add(localized);
+        else
+            dictionaries[dictionaries.IndexOf(_localeResources)] = localized;
+        _localeResources = localized;
     }
 
     internal void NewAlbum(bool activate = true)
@@ -170,7 +207,7 @@ public partial class App : Application
             _lastSaveError = error.Message;
             var owner = _windows.Values.FirstOrDefault(window => window.IsVisible);
             if (owner is not null && !IsExiting)
-                MessageBox.Show(owner, "无法保存相册配置。\n" + error.Message, "看图挂件", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(owner, Text("SaveFailed") + "\n" + error.Message, Text("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -188,7 +225,7 @@ public partial class App : Application
             return;
         if (enabled)
         {
-            var exe = Environment.ProcessPath ?? throw new IOException("无法确定应用路径。");
+            var exe = Environment.ProcessPath ?? throw new IOException(Text("NoExePath"));
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             UpdateStartupValue(key, exe, true);
         }

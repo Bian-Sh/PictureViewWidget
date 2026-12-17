@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>看圖小工具</value></data>
+  <data name="EmptyAlbum" xml:space="preserve"><value>未設定相簿</value></data>
+  <data name="EmptyImage" xml:space="preserve"><value>預設色卡</value></data>
+  <data name="EmptyPrompt" xml:space="preserve"><value>按右鍵選擇資料夾</value></data>
+  <data name="Previous" xml:space="preserve"><value>上一張</value></data>
+  <data name="Next" xml:space="preserve"><value>下一張</value></data>
+  <data name="Minimap" xml:space="preserve"><value>取景小地圖</value></data>
+  <data name="Paused" xml:space="preserve"><value>幻燈片已暫停</value></data>
+  <data name="GripTip" xml:space="preserve"><value>拖曳以移動小工具 · 滾動滾輪調整寬度</value></data>
+  <data name="GripName" xml:space="preserve"><value>小工具橫桿</value></data>
+  <data name="CloseWidget" xml:space="preserve"><value>關閉這個小工具</value></data>
+  <data name="CloseTitle" xml:space="preserve"><value>關閉小工具</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>要關閉這個小工具嗎？相簿和取景紀錄會保留。</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>相簿設定</value></data>
+  <data name="NewWidget" xml:space="preserve"><value>新增小工具</value></data>
+  <data name="OpenSaved" xml:space="preserve"><value>開啟已儲存的相簿</value></data>
+  <data name="Rescan" xml:space="preserve"><value>重新掃描資料夾</value></data>
+  <data name="ResetView" xml:space="preserve"><value>重設取景</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>結束應用程式並保留已開啟的相簿</value></data>
+  <data name="LanguageMenu" xml:space="preserve"><value>介面語言</value></data>
+  <data name="FolderLabel" xml:space="preserve"><value>圖片資料夾</value></data>
+  <data name="SelectFolder" xml:space="preserve"><value>選擇圖片資料夾</value></data>
+  <data name="SelectShort" xml:space="preserve"><value>選擇…</value></data>
+  <data name="IncludeChildren" xml:space="preserve"><value>包含子資料夾</value></data>
+  <data name="FilePreview" xml:space="preserve"><value>檔案預覽</value></data>
+  <data name="AlbumFiles" xml:space="preserve"><value>相簿檔案</value></data>
+  <data name="Exclude" xml:space="preserve"><value>排除</value></data>
+  <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
+  <data name="AutoPlay" xml:space="preserve"><value>自動播放幻燈片</value></data>
+  <data name="Interval" xml:space="preserve"><value>間隔</value></data>
+  <data name="IntervalSeconds" xml:space="preserve"><value>播放間隔（秒）</value></data>
+  <data name="Seconds" xml:space="preserve"><value>秒</value></data>
+  <data name="Startup" xml:space="preserve"><value>登入 Windows 時啟動</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Save" xml:space="preserve"><value>儲存</value></data>
+  <data name="StartupReadFailed" xml:space="preserve"><value>無法讀取目前使用者的啟動項目。</value></data>
+  <data name="SelectFolderHint" xml:space="preserve"><value>請選擇圖片資料夾</value></data>
+  <data name="Scanning" xml:space="preserve"><value>正在掃描…</value></data>
+  <data name="FileCount" xml:space="preserve"><value>{0} 個檔案</value></data>
+  <data name="NoImages" xml:space="preserve"><value>沒有圖片檔案</value></data>
+  <data name="InvalidInterval" xml:space="preserve"><value>播放間隔必須介於 1 至 3600 秒。</value></data>
+  <data name="StartupWriteFailed" xml:space="preserve"><value>無法修改啟動項目：{0}</value></data>
+  <data name="CannotOpen" xml:space="preserve"><value>無法開啟</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>無法儲存相簿設定。</value></data>
+  <data name="NoExePath" xml:space="preserve"><value>找不到應用程式路徑。</value></data>
+</root>

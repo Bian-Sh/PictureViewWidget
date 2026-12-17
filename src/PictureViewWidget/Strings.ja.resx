@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>画像ウィジェット</value></data>
+  <data name="EmptyAlbum" xml:space="preserve"><value>アルバム未設定</value></data>
+  <data name="EmptyImage" xml:space="preserve"><value>既定のカラーチャート</value></data>
+  <data name="EmptyPrompt" xml:space="preserve"><value>右クリックでフォルダーを選択</value></data>
+  <data name="Previous" xml:space="preserve"><value>前の画像</value></data>
+  <data name="Next" xml:space="preserve"><value>次の画像</value></data>
+  <data name="Minimap" xml:space="preserve"><value>画像のミニマップ</value></data>
+  <data name="Paused" xml:space="preserve"><value>スライドショーを一時停止中</value></data>
+  <data name="GripTip" xml:space="preserve"><value>ドラッグで移動 · ホイールで幅を調整</value></data>
+  <data name="GripName" xml:space="preserve"><value>ウィジェットのハンドル</value></data>
+  <data name="CloseWidget" xml:space="preserve"><value>このウィジェットを閉じる</value></data>
+  <data name="CloseTitle" xml:space="preserve"><value>ウィジェットを閉じる</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>このウィジェットを閉じますか？ アルバムと表示位置は保存されます。</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>アルバム設定</value></data>
+  <data name="NewWidget" xml:space="preserve"><value>新しいウィジェット</value></data>
+  <data name="OpenSaved" xml:space="preserve"><value>保存済みのアルバムを開く</value></data>
+  <data name="Rescan" xml:space="preserve"><value>フォルダーを再スキャン</value></data>
+  <data name="ResetView" xml:space="preserve"><value>表示をリセット</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>開いているアルバムを保持して終了</value></data>
+  <data name="LanguageMenu" xml:space="preserve"><value>表示言語</value></data>
+  <data name="FolderLabel" xml:space="preserve"><value>画像フォルダー</value></data>
+  <data name="SelectFolder" xml:space="preserve"><value>画像フォルダーを選択</value></data>
+  <data name="SelectShort" xml:space="preserve"><value>選択…</value></data>
+  <data name="IncludeChildren" xml:space="preserve"><value>サブフォルダーも含める</value></data>
+  <data name="FilePreview" xml:space="preserve"><value>ファイルのプレビュー</value></data>
+  <data name="AlbumFiles" xml:space="preserve"><value>アルバムのファイル</value></data>
+  <data name="Exclude" xml:space="preserve"><value>除外</value></data>
+  <data name="ExcludeFile" xml:space="preserve"><value>{0} を除外</value></data>
+  <data name="AutoPlay" xml:space="preserve"><value>スライドショーの自動再生</value></data>
+  <data name="Interval" xml:space="preserve"><value>間隔</value></data>
+  <data name="IntervalSeconds" xml:space="preserve"><value>スライドショーの間隔（秒）</value></data>
+  <data name="Seconds" xml:space="preserve"><value>秒</value></data>
+  <data name="Startup" xml:space="preserve"><value>Windows サインイン時に起動</value></data>
+  <data name="Cancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="StartupReadFailed" xml:space="preserve"><value>現在のユーザーの起動設定を読み取れませんでした。</value></data>
+  <data name="SelectFolderHint" xml:space="preserve"><value>画像フォルダーを選択してください</value></data>
+  <data name="Scanning" xml:space="preserve"><value>スキャン中…</value></data>
+  <data name="FileCount" xml:space="preserve"><value>{0} 個のファイル</value></data>
+  <data name="NoImages" xml:space="preserve"><value>画像ファイルがありません</value></data>
+  <data name="InvalidInterval" xml:space="preserve"><value>間隔は 1～3600 秒で指定してください。</value></data>
+  <data name="StartupWriteFailed" xml:space="preserve"><value>起動設定を変更できませんでした：{0}</value></data>
+  <data name="CannotOpen" xml:space="preserve"><value>開けません</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>アルバム設定を保存できませんでした。</value></data>
+  <data name="NoExePath" xml:space="preserve"><value>アプリのパスが見つかりませんでした。</value></data>
+</root>

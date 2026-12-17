@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>看图挂件</value></data>
+  <data name="EmptyAlbum" xml:space="preserve"><value>未设置相册</value></data>
+  <data name="EmptyImage" xml:space="preserve"><value>默认色卡</value></data>
+  <data name="EmptyPrompt" xml:space="preserve"><value>右键选择文件夹</value></data>
+  <data name="Previous" xml:space="preserve"><value>上一张</value></data>
+  <data name="Next" xml:space="preserve"><value>下一张</value></data>
+  <data name="Minimap" xml:space="preserve"><value>取景小地图</value></data>
+  <data name="Paused" xml:space="preserve"><value>轮播已暂停</value></data>
+  <data name="GripTip" xml:space="preserve"><value>拖动移动挂件 · 滚轮调整宽度</value></data>
+  <data name="GripName" xml:space="preserve"><value>挂件横杆</value></data>
+  <data name="CloseWidget" xml:space="preserve"><value>关闭此挂件</value></data>
+  <data name="CloseTitle" xml:space="preserve"><value>关闭挂件</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>关闭当前挂件？相册和取景记录会保留。</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>相册设置</value></data>
+  <data name="NewWidget" xml:space="preserve"><value>新建挂件</value></data>
+  <data name="OpenSaved" xml:space="preserve"><value>打开已保存的相册</value></data>
+  <data name="Rescan" xml:space="preserve"><value>重新扫描</value></data>
+  <data name="ResetView" xml:space="preserve"><value>重置取景</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>退出应用并保留打开的相册</value></data>
+  <data name="LanguageMenu" xml:space="preserve"><value>界面语言</value></data>
+  <data name="FolderLabel" xml:space="preserve"><value>图片文件夹</value></data>
+  <data name="SelectFolder" xml:space="preserve"><value>选择图片文件夹</value></data>
+  <data name="SelectShort" xml:space="preserve"><value>选择…</value></data>
+  <data name="IncludeChildren" xml:space="preserve"><value>包含子文件夹</value></data>
+  <data name="FilePreview" xml:space="preserve"><value>文件预览</value></data>
+  <data name="AlbumFiles" xml:space="preserve"><value>相册文件</value></data>
+  <data name="Exclude" xml:space="preserve"><value>排除</value></data>
+  <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
+  <data name="AutoPlay" xml:space="preserve"><value>自动轮播</value></data>
+  <data name="Interval" xml:space="preserve"><value>间隔</value></data>
+  <data name="IntervalSeconds" xml:space="preserve"><value>轮播间隔（秒）</value></data>
+  <data name="Seconds" xml:space="preserve"><value>秒</value></data>
+  <data name="Startup" xml:space="preserve"><value>随 Windows 登录启动</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="StartupReadFailed" xml:space="preserve"><value>无法读取当前用户的启动项。</value></data>
+  <data name="SelectFolderHint" xml:space="preserve"><value>请选择图片文件夹</value></data>
+  <data name="Scanning" xml:space="preserve"><value>正在扫描…</value></data>
+  <data name="FileCount" xml:space="preserve"><value>{0} 个文件</value></data>
+  <data name="NoImages" xml:space="preserve"><value>没有图片文件</value></data>
+  <data name="InvalidInterval" xml:space="preserve"><value>轮播间隔须为 1 至 3600 秒。</value></data>
+  <data name="StartupWriteFailed" xml:space="preserve"><value>无法修改启动项：{0}</value></data>
+  <data name="CannotOpen" xml:space="preserve"><value>无法打开</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>无法保存相册配置。</value></data>
+  <data name="NoExePath" xml:space="preserve"><value>无法确定应用路径。</value></data>
+</root>

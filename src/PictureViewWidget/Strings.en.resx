@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Picture View Widget</value></data>
+  <data name="EmptyAlbum" xml:space="preserve"><value>No album</value></data>
+  <data name="EmptyImage" xml:space="preserve"><value>Default color chart</value></data>
+  <data name="EmptyPrompt" xml:space="preserve"><value>Right-click to select a folder</value></data>
+  <data name="Previous" xml:space="preserve"><value>Previous image</value></data>
+  <data name="Next" xml:space="preserve"><value>Next image</value></data>
+  <data name="Minimap" xml:space="preserve"><value>Image minimap</value></data>
+  <data name="Paused" xml:space="preserve"><value>Slideshow paused</value></data>
+  <data name="GripTip" xml:space="preserve"><value>Drag to move · Scroll to change width</value></data>
+  <data name="GripName" xml:space="preserve"><value>Widget handle</value></data>
+  <data name="CloseWidget" xml:space="preserve"><value>Close this widget</value></data>
+  <data name="CloseTitle" xml:space="preserve"><value>Close widget</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>Close this widget? Your album and image views will be saved.</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>Album settings</value></data>
+  <data name="NewWidget" xml:space="preserve"><value>New widget</value></data>
+  <data name="OpenSaved" xml:space="preserve"><value>Open a saved album</value></data>
+  <data name="Rescan" xml:space="preserve"><value>Rescan folder</value></data>
+  <data name="ResetView" xml:space="preserve"><value>Reset view</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>Quit and keep open albums</value></data>
+  <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
+  <data name="FolderLabel" xml:space="preserve"><value>Image folder</value></data>
+  <data name="SelectFolder" xml:space="preserve"><value>Select an image folder</value></data>
+  <data name="SelectShort" xml:space="preserve"><value>Choose…</value></data>
+  <data name="IncludeChildren" xml:space="preserve"><value>Include subfolders</value></data>
+  <data name="FilePreview" xml:space="preserve"><value>File previews</value></data>
+  <data name="AlbumFiles" xml:space="preserve"><value>Album files</value></data>
+  <data name="Exclude" xml:space="preserve"><value>Exclude</value></data>
+  <data name="ExcludeFile" xml:space="preserve"><value>Exclude {0}</value></data>
+  <data name="AutoPlay" xml:space="preserve"><value>Autoplay slideshow</value></data>
+  <data name="Interval" xml:space="preserve"><value>Interval</value></data>
+  <data name="IntervalSeconds" xml:space="preserve"><value>Slideshow interval (seconds)</value></data>
+  <data name="Seconds" xml:space="preserve"><value>sec</value></data>
+  <data name="Startup" xml:space="preserve"><value>Start when I sign in to Windows</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="StartupReadFailed" xml:space="preserve"><value>Could not read the startup setting for this user.</value></data>
+  <data name="SelectFolderHint" xml:space="preserve"><value>Select an image folder</value></data>
+  <data name="Scanning" xml:space="preserve"><value>Scanning…</value></data>
+  <data name="FileCount" xml:space="preserve"><value>Files: {0}</value></data>
+  <data name="NoImages" xml:space="preserve"><value>No image files</value></data>
+  <data name="InvalidInterval" xml:space="preserve"><value>Enter an interval from 1 to 3600 seconds.</value></data>
+  <data name="StartupWriteFailed" xml:space="preserve"><value>Could not change the startup setting: {0}</value></data>
+  <data name="CannotOpen" xml:space="preserve"><value>Can't open</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>Could not save the album settings.</value></data>
+  <data name="NoExePath" xml:space="preserve"><value>Could not find the application path.</value></data>
+</root>

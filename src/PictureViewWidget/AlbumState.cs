@@ -7,6 +7,7 @@ internal sealed class LibraryState
 {
     public List<AlbumState> Albums { get; set; } = [];
     public Guid? LastAlbum { get; set; }
+    public string Language { get; set; } = UiText.DefaultLanguage;
 }
 
 internal sealed class AlbumState
@@ -23,7 +24,7 @@ internal sealed class AlbumState
     public ScreenAnchor? Anchor { get; set; }
     public string? CurrentFile { get; set; }
 
-    public string Name => string.IsNullOrEmpty(Folder) ? "未设置相册" :
+    public string DisplayName(string emptyName) => string.IsNullOrEmpty(Folder) ? emptyName :
         Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
 
     public ViewState GetView(string? file) => file is not null && Views.TryGetValue(file, out var view) ? view : ViewState.Fit;

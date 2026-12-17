@@ -4,7 +4,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
-using Microsoft.Win32;
 
 namespace PictureViewWidget;
 
@@ -33,7 +32,7 @@ public partial class AlbumSettingsWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             Startup.IsEnabled = false;
-            Error.Text = "无法读取当前用户的启动项。";
+            Error.Text = _app.Text("StartupReadFailed");
         }
 
         Loaded += async (_, _) =>
@@ -53,16 +52,14 @@ public partial class AlbumSettingsWindow : Window
 
     private async void OnChooseFolder(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFolderDialog { Title = "选择图片文件夹", Multiselect = false };
-        if (Directory.Exists(_directory))
-            picker.InitialDirectory = _directory;
-        if (picker.ShowDialog(this) != true)
+        var folder = _app.SelectFolder(this, _directory);
+        if (folder is null)
             return;
 
-        if (!string.Equals(_directory, picker.FolderName, StringComparison.OrdinalIgnoreCase))
-            _excluded = new HashSet<string>(string.Equals(_album.Folder, picker.FolderName,
+        if (!string.Equals(_directory, folder, StringComparison.OrdinalIgnoreCase))
+            _excluded = new HashSet<string>(string.Equals(_album.Folder, folder,
                 StringComparison.OrdinalIgnoreCase) ? _album.Excluded : [], StringComparer.OrdinalIgnoreCase);
-        _directory = picker.FolderName;
+        _directory = folder;
         FolderPath.Text = _directory;
         await RefreshFiles();
     }
@@ -82,16 +79,16 @@ public partial class AlbumSettingsWindow : Window
         var recursive = Recursive.IsChecked == true;
         Files.ItemsSource = null;
         FileCount.Text = "";
-        Status.Text = path is null ? "请选择图片文件夹" : "正在扫描…";
+        Status.Text = _app.Text(path is null ? "SelectFolderHint" : "Scanning");
 
         try
         {
             var files = await Task.Run(() => AlbumImages.Scan(path, recursive, request.Token), request.Token);
             request.Token.ThrowIfCancellationRequested();
-            var rows = files.Select(file => new FilePreview(file, _excluded)).ToList();
+            var rows = files.Select(file => new FilePreview(file, _excluded, _app)).ToList();
             Files.ItemsSource = rows;
-            FileCount.Text = $"{rows.Count} 个文件";
-            Status.Text = path is null ? "请选择图片文件夹" : rows.Count == 0 ? "没有图片文件" : "";
+            FileCount.Text = _app.Text("FileCount", rows.Count);
+            Status.Text = path is null ? _app.Text("SelectFolderHint") : rows.Count == 0 ? _app.Text("NoImages") : "";
         }
         catch (OperationCanceledException) { }
         finally
@@ -116,7 +113,7 @@ public partial class AlbumSettingsWindow : Window
     {
         if (!int.TryParse(Seconds.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds is < 1 or > 3600)
         {
-            Error.Text = "轮播间隔须为 1 至 3600 秒。";
+            Error.Text = _app.Text("InvalidInterval");
             Seconds.SelectAll();
             Seconds.Focus();
             return;
@@ -130,7 +127,7 @@ public partial class AlbumSettingsWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            Error.Text = "无法修改启动项：" + error.Message;
+            Error.Text = _app.Text("StartupWriteFailed", error.Message);
             return;
         }
 
@@ -140,12 +137,14 @@ public partial class AlbumSettingsWindow : Window
         DialogResult = true;
     }
 
-    private sealed class FilePreview(AlbumFile file, HashSet<string> excluded) : INotifyPropertyChanged
+    private sealed class FilePreview(AlbumFile file, HashSet<string> excluded, App app) : INotifyPropertyChanged
     {
+        private bool _unreadable = !file.Recognized;
+
         public string Name => file.Name;
-        public string ExclusionName => $"排除 {file.Name}";
+        public string ExclusionName => app.Text("ExcludeFile", file.Name);
         public BitmapSource? Thumbnail { get; private set; }
-        public string Status { get; private set; } = file.Recognized ? "" : "无法打开";
+        public string Status => _unreadable ? app.Text("CannotOpen") : "";
         public bool CanLoad { get; set; } = file.Recognized;
 
         public bool IsExcluded
@@ -166,7 +165,7 @@ public partial class AlbumSettingsWindow : Window
             Thumbnail = photo?.Bitmap;
             if (Thumbnail is null)
             {
-                Status = "无法打开";
+                _unreadable = true;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
             }
             else

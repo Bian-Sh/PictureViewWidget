@@ -73,10 +73,30 @@ public sealed class WidgetUiTests
         var placeholder = Assert.Single(widgets, window => window.Title.Contains("未设置相册"));
         Assert.Equal(WindowStyle.None, viewer.WindowStyle);
         Assert.Equal("默认色卡", Picture(placeholder));
+        Assert.Equal("右键选择文件夹", placeholder.EmptyHint.Text);
+        Assert.Equal(Visibility.Visible, placeholder.EmptyPrompt.Visibility);
+        Assert.False(placeholder.EmptyPrompt.IsHitTestVisible);
         Assert.False(viewer.Footer.IsHitTestVisible);
 
         Hover(viewer, true);
         await WaitUntil(() => Picture(viewer) == "01.webp");
+        Assert.Equal(Visibility.Collapsed, viewer.EmptyPrompt.Visibility);
+        foreach (var (language, _) in UiText.Languages)
+        {
+            app.SetLanguage(language);
+            await WaitUntil(() => placeholder.EmptyHint.Text == UiText.Get(language, "EmptyPrompt"));
+            Assert.StartsWith(UiText.Get(language, "AppTitle"), viewer.Title, StringComparison.Ordinal);
+            Assert.StartsWith(UiText.Get(language, "AppTitle"), placeholder.Title, StringComparison.Ordinal);
+            await placeholder.Dispatcher.InvokeAsync(placeholder.UpdateLayout, DispatcherPriority.Loaded);
+            Capture(placeholder.WidgetRoot, $"empty-{language}.png");
+        }
+        await WaitUntil(() => store.Load().Language == "zh-Hant");
+        app.SetLanguage(UiText.DefaultLanguage);
+        Assert.Equal("右键选择文件夹", placeholder.EmptyHint.Text);
+        Assert.Equal("01.webp", Picture(viewer));
+        Wheel(placeholder.ImageCanvas, 120);
+        Assert.Equal(Visibility.Hidden, placeholder.EmptyPromptContent.Visibility);
+        await WaitUntil(() => placeholder.EmptyPromptContent.Visibility == Visibility.Visible && placeholder.ZoomBadge.Opacity == 0);
         Assert.True(viewer.Navigation.IsHitTestVisible);
         Assert.Equal(Visibility.Visible, viewer.PauseDot.Visibility);
         var dockTop = viewer.FooterBridge.TranslatePoint(new Point(0, 0), viewer.WidgetRoot).Y;
@@ -132,12 +152,16 @@ public sealed class WidgetUiTests
         Assert.True(CanvasWidth(viewer) > viewer.Surface.ActualWidth);
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
 
+        app.SetLanguage("en");
         var settings = new AlbumSettingsWindow(app, app.Albums.Single(item => item.Id == albumId))
         { Owner = viewer, ShowActivated = false };
         settings.Show();
         try
         {
             await WaitUntil(() => settings.Files.Items.Count == 3);
+            Assert.Equal("Album settings", settings.Title);
+            Assert.Equal("Files: 3", settings.FileCount.Text);
+            Assert.Equal("Include subfolders", settings.Recursive.Content);
             Assert.False(settings.Startup.IsEnabled);
             await WaitUntil(() => settings.Files.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement row &&
                 row.DataContext?.GetType().GetProperty("Thumbnail")?.GetValue(row.DataContext) is BitmapSource);
@@ -145,6 +169,7 @@ public sealed class WidgetUiTests
         }
         finally { settings.Close(); }
 
+        app.SetLanguage(UiText.DefaultLanguage);
         HoverGrip(viewer);
         AnswerClose(viewer, 7);
         Assert.True(viewer.IsVisible);

@@ -64,10 +64,11 @@ public sealed class AlbumTests
         var view = new ViewState(3.2, .45, .61);
         first.SaveView("A.webp", view);
         second.Excluded.Add("A.webp");
-        store.Save(new LibraryState { Albums = [first, second], LastAlbum = first.Id });
+        store.Save(new LibraryState { Albums = [first, second], LastAlbum = first.Id, Language = "ja" });
 
         var persisted = store.Load();
         Assert.Equal(first.Id, persisted.LastAlbum);
+        Assert.Equal("ja", persisted.Language);
         Assert.Equal(view, persisted.Albums[0].GetView("a.WEBP"));
         Assert.Equal(new ScreenAnchor(-960, 325), persisted.Albums[0].Anchor);
         Assert.Equal(540, persisted.Albums[0].Width);

@@ -45,7 +45,7 @@ public partial class WidgetWindow : Window
         Display(_photo, null);
         _slide.Tick += (_, _) => { _slide.Stop(); Navigate(1); };
         _mapIdle.Tick += (_, _) => HideMap();
-        _zoomIdle.Tick += (_, _) => { _zoomIdle.Stop(); Fade(ZoomBadge, 0); };
+        _zoomIdle.Tick += (_, _) => HideZoom();
 
         SourceInitialized += (_, _) =>
         {
@@ -176,16 +176,26 @@ public partial class WidgetWindow : Window
         CancelDrag();
         _photo = photo;
         _displayedFile = file;
-        Title = $"看图挂件 · {_album.Name}";
+        UpdateLocalizedTitle();
         CanvasImage.Source = photo.Bitmap;
         MapImage.Source = photo.Bitmap;
-        AutomationProperties.SetName(CanvasImage, file ?? "默认色卡");
+        UpdateEmptyPrompt();
         HideMap();
-        Fade(ZoomBadge, 0);
+        HideZoom();
         Reflow();
         _viewport.Open(photo.OriginalSize, _album.GetView(file), _targetCanvas);
         RenderView();
     }
+
+    internal void UpdateLocalizedTitle()
+    {
+        Title = $"{_app.Text("AppTitle")} · {_album.DisplayName(_app.Text("EmptyAlbum"))}";
+        AutomationProperties.SetName(CanvasImage, _displayedFile ?? _app.Text("EmptyImage"));
+    }
+
+    private void UpdateEmptyPrompt() => EmptyPrompt.Visibility =
+        _displayedFile is null && (_load is null || string.IsNullOrWhiteSpace(_album.Folder))
+            ? Visibility.Visible : Visibility.Collapsed;
 
     private void Reflow()
     {
@@ -375,6 +385,7 @@ public partial class WidgetWindow : Window
 
     private void RefreshControls()
     {
+        UpdateEmptyPrompt();
         var hasNext = _files.Length - _badFiles.Count > 1;
         var showNavigation = _canvasHovered && hasNext;
         Navigation.IsHitTestVisible = showNavigation;
@@ -393,9 +404,23 @@ public partial class WidgetWindow : Window
     {
         var percent = _viewport.Scale * VisualTreeHelper.GetDpi(this).DpiScaleX * 100;
         ZoomText.Text = percent.ToString(percent < 1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
+        EmptyPromptContent.Visibility = Visibility.Hidden;
         Fade(ZoomBadge, 1);
         _zoomIdle.Stop();
         _zoomIdle.Start();
+    }
+
+    private void HideZoom()
+    {
+        _zoomIdle.Stop();
+        if (EmptyPrompt.Visibility == Visibility.Visible)
+        {
+            ZoomBadge.BeginAnimation(OpacityProperty, null);
+            ZoomBadge.Opacity = 0;
+        }
+        else
+            Fade(ZoomBadge, 0);
+        EmptyPromptContent.Visibility = Visibility.Visible;
     }
 
     private void WakeMap()
@@ -498,7 +523,7 @@ public partial class WidgetWindow : Window
             return;
         _dialogOpen = true;
         RefreshControls();
-        e.Cancel = MessageBox.Show(this, "关闭当前挂件？相册和取景记录会保留。", "关闭挂件",
+        e.Cancel = MessageBox.Show(this, _app.Text("CloseQuestion"), _app.Text("CloseTitle"),
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes;
         _dialogOpen = false;
         if (e.Cancel)
@@ -511,19 +536,49 @@ public partial class WidgetWindow : Window
         RefreshControls();
         var menu = Surface.ContextMenu;
         menu.Items.Clear();
-        menu.Items.Add(MenuCommand("相册设置…", "Ctrl+,", EditAlbum));
-        menu.Items.Add(MenuCommand("新建挂件", "Ctrl+N", () => _app.NewAlbum()));
-        var albums = new MenuItem { Header = "打开已保存的相册" };
+        menu.Items.Add(MenuCommand(_app.Text("SelectFolder") + "…", null, ChooseAlbumFolder));
+        menu.Items.Add(MenuCommand(_app.Text("SettingsTitle") + "…", "Ctrl+,", EditAlbum));
+        menu.Items.Add(MenuCommand(_app.Text("NewWidget"), "Ctrl+N", () => _app.NewAlbum()));
+        var albums = new MenuItem { Header = _app.Text("OpenSaved") };
         foreach (var album in _app.Albums)
             if (album.Id != _album.Id)
-                albums.Items.Add(MenuCommand(album.Name, null, () => _app.OpenAlbum(album)));
+                albums.Items.Add(MenuCommand(album.DisplayName(_app.Text("EmptyAlbum")), null, () => _app.OpenAlbum(album)));
         albums.IsEnabled = albums.Items.Count > 0;
         menu.Items.Add(albums);
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuCommand("重新扫描", null, async () => await Reload()));
-        menu.Items.Add(MenuCommand("重置取景", "Home", ResetView));
+        menu.Items.Add(MenuCommand(_app.Text("Rescan"), null, async () => await Reload()));
+        menu.Items.Add(MenuCommand(_app.Text("ResetView"), "Home", ResetView));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuCommand("退出应用并保留打开的相册", null, _app.ExitKeepingAlbums));
+        var languages = new MenuItem { Header = _app.Text("LanguageMenu") };
+        foreach (var (language, name) in UiText.Languages)
+        {
+            var item = MenuCommand(name, null, () => _app.SetLanguage(language));
+            item.IsCheckable = true;
+            item.IsChecked = _app.Language == language;
+            languages.Items.Add(item);
+        }
+        menu.Items.Add(languages);
+        menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, _app.ExitKeepingAlbums));
+    }
+
+    private async void ChooseAlbumFolder()
+    {
+        _dialogOpen = true;
+        RefreshControls();
+        string? folder;
+        try { folder = _app.SelectFolder(this, _album.Folder); }
+        finally { _dialogOpen = false; }
+        SetCanvasHover(Surface.IsMouseOver);
+        SetHover(WidgetRoot.IsMouseOver);
+        if (folder is null)
+        {
+            RefreshControls();
+            return;
+        }
+        var sameFolder = string.Equals(_album.Folder, folder, StringComparison.OrdinalIgnoreCase);
+        _album.SetSource(folder, _album.Recursive, sameFolder ? _album.Excluded : []);
+        _app.SaveSoon();
+        await Reload();
     }
 
     private void OnMenuClosing(object sender, ContextMenuEventArgs e)
