@@ -33,6 +33,13 @@
   <data name="IncludeChildren" xml:space="preserve"><value>包含子資料夾</value></data>
   <data name="FilePreview" xml:space="preserve"><value>檔案預覽</value></data>
   <data name="AlbumFiles" xml:space="preserve"><value>相簿檔案</value></data>
+  <data name="ThumbnailColumn" xml:space="preserve"><value>縮圖</value></data>
+  <data name="FileNameColumn" xml:space="preserve"><value>檔案名稱</value></data>
+  <data name="FileStatusColumn" xml:space="preserve"><value>狀態</value></data>
+  <data name="SelectFileRows" xml:space="preserve"><value>選取列</value></data>
+  <data name="SelectedFileCount" xml:space="preserve"><value>已選取 {0} 項</value></data>
+  <data name="ToggleExclusions" xml:space="preserve"><value>切換排除</value></data>
+  <data name="ToggleExclusionsTip" xml:space="preserve"><value>切換所選檔案的排除狀態（空白鍵）</value></data>
   <data name="Exclude" xml:space="preserve"><value>排除</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>自動播放幻燈片</value></data>

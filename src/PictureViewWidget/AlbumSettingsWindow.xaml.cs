@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 
 namespace PictureViewWidget;
@@ -68,6 +69,34 @@ public partial class AlbumSettingsWindow : Window
     {
         if (_ready)
             await RefreshFiles();
+    }
+
+    private void OnFileSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, Files))
+            return;
+
+        var count = Files.SelectedItems.Count;
+        SelectionCount.Text = count == 0 ? "" : _app.Text("SelectedFileCount", count);
+        ToggleExclusions.IsEnabled = count > 0;
+    }
+
+    private void OnFilesKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None || Files.SelectedItems.Count == 0)
+            return;
+
+        if (!e.IsRepeat)
+            InvertSelectedExclusions();
+        e.Handled = true;
+    }
+
+    private void OnToggleExclusions(object sender, RoutedEventArgs e) => InvertSelectedExclusions();
+
+    private void InvertSelectedExclusions()
+    {
+        foreach (var row in Files.SelectedItems.OfType<FilePreview>())
+            row.IsExcluded = !row.IsExcluded;
     }
 
     private async Task RefreshFiles()

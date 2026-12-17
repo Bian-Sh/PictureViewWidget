@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -200,21 +201,18 @@ public sealed class WidgetUiTests
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
 
         app.SetLanguage("en");
-        var settings = new AlbumSettingsWindow(app, app.Albums.Single(item => item.Id == albumId))
+        var album = app.Albums.Single(item => item.Id == albumId);
+        var settings = new AlbumSettingsWindow(app, album)
         { Owner = viewer, ShowActivated = false };
-        settings.Show();
-        try
+        var tableCheck = settings.Dispatcher.InvokeAsync(async () =>
         {
-            await WaitUntil(() => settings.Files.Items.Count == 3);
-            Assert.Equal("Album settings", settings.Title);
-            Assert.Equal("Files: 3", settings.FileCount.Text);
-            Assert.Equal("Include subfolders", settings.Recursive.Content);
-            Assert.False(settings.Startup.IsEnabled);
-            await WaitUntil(() => settings.Files.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement row &&
-                row.DataContext?.GetType().GetProperty("Thumbnail")?.GetValue(row.DataContext) is BitmapSource);
-            Capture((FrameworkElement)settings.Content, "06-offline-settings.png", settings.Background);
-        }
-        finally { settings.Close(); }
+            try { await CheckFileTable(settings, album); }
+            finally { if (settings.IsVisible) settings.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        var saved = settings.ShowDialog();
+        await tableCheck.Task.Unwrap();
+        Assert.True(saved);
+        Assert.Equal("01.webp", Assert.Single(album.Excluded));
 
         app.SetLanguage(UiText.DefaultLanguage);
         HoverGrip(viewer);
@@ -226,6 +224,68 @@ public sealed class WidgetUiTests
         Assert.True(placeholder.IsVisible);
         await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
         Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
+    }
+
+    private static async Task CheckFileTable(AlbumSettingsWindow settings, AlbumState album)
+    {
+        var files = settings.Files;
+        await WaitUntil(() => files.Items.Count == 3);
+        Assert.Equal("Album settings", settings.Title);
+        Assert.Equal("Files: 3", settings.FileCount.Text);
+        Assert.Equal("Include subfolders", settings.Recursive.Content);
+        Assert.False(settings.Startup.IsEnabled);
+        Assert.False(settings.ToggleExclusions.IsEnabled);
+        Assert.Equal(DataGridSelectionMode.Extended, files.SelectionMode);
+        Assert.Equal(DataGridSelectionUnit.FullRow, files.SelectionUnit);
+        Assert.Equal(DataGridHeadersVisibility.All, files.HeadersVisibility);
+        Assert.Equal(new[] { "Thumbnail", "File name", "Status", "Exclude" },
+            files.Columns.Select(column => Assert.IsType<TextBlock>(column.Header).Text));
+
+        await WaitUntil(() => files.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement row &&
+            row.DataContext?.GetType().GetProperty("Thumbnail")?.GetValue(row.DataContext) is BitmapSource);
+        var rows = Enumerable.Range(0, 3).Select(index => Assert.IsType<DataGridRow>(files.ItemContainerGenerator.ContainerFromIndex(index))).ToArray();
+        var boxes = rows.Select(row => Assert.IsType<CheckBox>(FindVisual<CheckBox>(row))).ToArray();
+        Assert.Equal(ClickMode.Press, Assert.IsType<DataGridRowHeader>(FindVisual<DataGridRowHeader>(rows[0])).ClickMode);
+
+        boxes[0].SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+        files.SelectedItems.Add(rows[0].Item);
+        files.SelectedItems.Add(rows[2].Item);
+        Assert.True(settings.ToggleExclusions.IsEnabled);
+        Assert.Equal("2 selected", settings.SelectionCount.Text);
+
+        var source = PresentationSource.FromVisual(settings);
+        Assert.NotNull(source);
+        var key = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        files.RaiseEvent(key);
+        Assert.True(key.Handled);
+        Assert.False(boxes[0].IsChecked);
+        Assert.False(boxes[1].IsChecked);
+        Assert.True(boxes[2].IsChecked);
+
+        settings.ToggleExclusions.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(boxes[0].IsChecked);
+        Assert.False(boxes[1].IsChecked);
+        Assert.False(boxes[2].IsChecked);
+        Assert.Equal(2, files.SelectedItems.Count);
+        Assert.True(rows[0].IsSelected);
+        Assert.False(rows[1].IsSelected);
+        Assert.True(rows[2].IsSelected);
+        Assert.Empty(album.Excluded);
+        await settings.Dispatcher.InvokeAsync(settings.UpdateLayout, DispatcherPriority.Loaded);
+        Capture((FrameworkElement)settings.Content, "06-offline-settings.png", settings.Background);
+        settings.SaveSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static T? FindVisual<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if ((child as T ?? FindVisual<T>(child)) is { } result)
+                return result;
+        }
+        return null;
     }
 
     private static async Task CheckMinimap(WidgetWindow window)

@@ -59,41 +59,120 @@
         </StackPanel>
 
         <DockPanel Grid.Row="1" Margin="0,0,0,7">
-            <TextBlock x:Name="FileCount" DockPanel.Dock="Right" Foreground="#656C67" VerticalAlignment="Center" />
-            <TextBlock Text="{DynamicResource FilePreview}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button x:Name="ToggleExclusions" DockPanel.Dock="Right" Style="{StaticResource Action}" IsEnabled="False"
+                    Content="{DynamicResource ToggleExclusions}" ToolTip="{DynamicResource ToggleExclusionsTip}" Click="OnToggleExclusions" />
+            <TextBlock x:Name="SelectionCount" DockPanel.Dock="Right" Margin="8,0,10,0" Foreground="#426B5D" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource FilePreview}" FontWeight="SemiBold" />
+                <TextBlock x:Name="FileCount" Foreground="#656C67" Margin="9,0,0,0" />
+            </StackPanel>
         </DockPanel>
         <Grid Grid.Row="2">
-            <ListBox x:Name="Files" Background="White" BorderBrush="#CFD2CE" BorderThickness="1"
-                     ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                     AutomationProperties.Name="{DynamicResource AlbumFiles}">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0" />
+            <DataGrid x:Name="Files" Background="White" BorderBrush="#CFD2CE" BorderThickness="1"
+                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                      CanUserResizeRows="False" CanUserResizeColumns="False" CanUserReorderColumns="False" CanUserSortColumns="False"
+                      HeadersVisibility="All" RowHeaderWidth="25" ColumnHeaderHeight="32" RowHeight="44"
+                      SelectionUnit="FullRow" SelectionMode="Extended" SelectionChanged="OnFileSelectionChanged" PreviewKeyDown="OnFilesKeyDown"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E8EBE8"
+                      ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      AutomationProperties.Name="{DynamicResource AlbumFiles}">
+                <DataGrid.RowHeaderStyle>
+                    <Style TargetType="DataGridRowHeader">
+                        <Setter Property="Background" Value="#EEF1EE" />
+                        <Setter Property="ClickMode" Value="Press" />
+                        <Setter Property="ToolTip" Value="{DynamicResource SelectFileRows}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridRowHeader">
+                                    <Border Background="{TemplateBinding Background}" BorderBrush="#DAE1DA" BorderThickness="0,0,1,0" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#DDE9E2" /></Trigger>
+                            <Trigger Property="IsRowSelected" Value="True"><Setter Property="Background" Value="#84AD9B" /></Trigger>
+                        </Style.Triggers>
                     </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <Border Padding="9,5" BorderThickness="0,0,0,1" BorderBrush="#EEF0ED">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="64" /><ColumnDefinition Width="*" /><ColumnDefinition Width="74" /></Grid.ColumnDefinitions>
+                </DataGrid.RowHeaderStyle>
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="#EEF1EE" />
+                        <Setter Property="BorderBrush" Value="#DAE1DA" />
+                        <Setter Property="BorderThickness" Value="0,0,1,1" />
+                        <Setter Property="Padding" Value="9,0" />
+                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="Background" Value="White" />
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F3F7F4" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#DCEFE6" /></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Padding" Value="8,0" />
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridCell">
+                                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                        <ContentPresenter VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#51816F" /></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.CellStyle>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="90">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource ThumbnailColumn}" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
                                 <Border Width="54" Height="36" HorizontalAlignment="Left" CornerRadius="3" Background="#EEF0EC" ClipToBounds="True">
                                     <Image Source="{Binding Thumbnail}" Stretch="Uniform" Loaded="OnPreviewLoaded"
                                            DataContextChanged="OnPreviewContext" RenderOptions.BitmapScalingMode="HighQuality" />
                                 </Border>
-                                <StackPanel Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                    <TextBlock Text="{Binding Status}" Foreground="#9A3A33" FontSize="11" />
-                                </StackPanel>
-                                <CheckBox Grid.Column="2" Content="{DynamicResource Exclude}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="*" MinWidth="104">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource FileNameColumn}" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="96">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource FileStatusColumn}" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate><TextBlock Text="{Binding Status}" Foreground="#9A3A33" /></DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="72">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource Exclude}" /></DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           AutomationProperties.Name="{Binding ExclusionName}"
                                           IsChecked="{Binding IsExcluded, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
             <TextBlock x:Name="Status" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#646B67"
                        IsHitTestVisible="False" />
         </Grid>
@@ -111,7 +190,7 @@
             <DockPanel Grid.Row="2" HorizontalAlignment="Stretch">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="{DynamicResource Cancel}" Style="{StaticResource Action}" IsCancel="True" MinWidth="70" />
-                    <Button Content="{DynamicResource Save}" Style="{StaticResource Action}" Background="#225D4B" BorderBrush="#225D4B" Foreground="White"
+                    <Button x:Name="SaveSettings" Content="{DynamicResource Save}" Style="{StaticResource Action}" Background="#225D4B" BorderBrush="#225D4B" Foreground="White"
                             Click="OnSave" IsDefault="True" MinWidth="76" Margin="8,0,0,0" />
                 </StackPanel>
                 <TextBlock x:Name="Error" Foreground="#9A3A33" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center" />

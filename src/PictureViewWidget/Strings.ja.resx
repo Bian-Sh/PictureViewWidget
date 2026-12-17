@@ -33,6 +33,13 @@
   <data name="IncludeChildren" xml:space="preserve"><value>サブフォルダーも含める</value></data>
   <data name="FilePreview" xml:space="preserve"><value>ファイルのプレビュー</value></data>
   <data name="AlbumFiles" xml:space="preserve"><value>アルバムのファイル</value></data>
+  <data name="ThumbnailColumn" xml:space="preserve"><value>画像</value></data>
+  <data name="FileNameColumn" xml:space="preserve"><value>ファイル名</value></data>
+  <data name="FileStatusColumn" xml:space="preserve"><value>状態</value></data>
+  <data name="SelectFileRows" xml:space="preserve"><value>行を選択</value></data>
+  <data name="SelectedFileCount" xml:space="preserve"><value>{0} 件を選択</value></data>
+  <data name="ToggleExclusions" xml:space="preserve"><value>除外を切り替え</value></data>
+  <data name="ToggleExclusionsTip" xml:space="preserve"><value>選択したファイルの除外を切り替えます（Space）</value></data>
   <data name="Exclude" xml:space="preserve"><value>除外</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>{0} を除外</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>スライドショーの自動再生</value></data>

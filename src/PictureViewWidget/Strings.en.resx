@@ -33,6 +33,13 @@
   <data name="IncludeChildren" xml:space="preserve"><value>Include subfolders</value></data>
   <data name="FilePreview" xml:space="preserve"><value>File previews</value></data>
   <data name="AlbumFiles" xml:space="preserve"><value>Album files</value></data>
+  <data name="ThumbnailColumn" xml:space="preserve"><value>Thumbnail</value></data>
+  <data name="FileNameColumn" xml:space="preserve"><value>File name</value></data>
+  <data name="FileStatusColumn" xml:space="preserve"><value>Status</value></data>
+  <data name="SelectFileRows" xml:space="preserve"><value>Select rows</value></data>
+  <data name="SelectedFileCount" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="ToggleExclusions" xml:space="preserve"><value>Toggle exclusion</value></data>
+  <data name="ToggleExclusionsTip" xml:space="preserve"><value>Toggle exclusion for selected files (Space)</value></data>
   <data name="Exclude" xml:space="preserve"><value>Exclude</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>Exclude {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>Autoplay slideshow</value></data>
