@@ -47,7 +47,7 @@ public sealed class WidgetUiTests
                 exitDeadline.Tick += (_, _) =>
                 {
                     exitDeadline.Stop();
-                    failure ??= new TimeoutException("退出所有没有结束应用。");
+                    failure ??= new TimeoutException("退出应用没有关闭所有挂件。");
                     app.ExitKeepingAlbums();
                 };
                 app.Dispatcher.InvokeAsync(async () =>
@@ -58,8 +58,9 @@ public sealed class WidgetUiTests
                         app.OpenAlbum(app.Albums.Single(item => item.Id == album.Id), activate: false);
                         exiting = app.Windows.OfType<WidgetWindow>().ToArray();
                         Assert.Equal(2, exiting.Length);
+                        var (_, exit) = GetClosingMenuItems(exiting[0]);
                         exitDeadline.Start();
-                        await AnswerClose(exiting[0], prompt => prompt.ExitAllButton, capture: true);
+                        exit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     }
                     catch (Exception error)
                     {
@@ -74,7 +75,9 @@ public sealed class WidgetUiTests
                     Assert.True(app.IsExiting);
                     Assert.Equal(2, exiting.Length);
                     Assert.All(exiting, window => Assert.False(window.IsVisible));
-                    Assert.All(store.Load().Albums, item => Assert.True(item.IsOpen));
+                    var saved = store.Load().Albums;
+                    Assert.Equal(2, saved.Count);
+                    Assert.All(saved, item => Assert.True(item.IsOpen));
                 }
             }
             catch (Exception error) { failure = error; }
@@ -137,6 +140,8 @@ public sealed class WidgetUiTests
         Assert.Same(viewer.FooterBridge, viewer.WidgetRoot.InputHitTest(centerGap));
         Assert.Null(viewer.WidgetRoot.InputHitTest(new Point(2, dockTop + 2)));
         Assert.Equal(5d, viewer.GripLine.Height);
+        var dockCenter = dockTop + viewer.FooterBridge.ActualHeight / 2;
+        Assert.Equal(dockCenter, VerticalCenter(viewer.GripLine, viewer.WidgetRoot), 5);
         HoverGrip(viewer);
         Assert.Equal(Visibility.Visible, viewer.CloseDot.Visibility);
         var before = Bounds(viewer);
@@ -146,7 +151,10 @@ public sealed class WidgetUiTests
         Assert.Equal(before, Bounds(viewer));
         await Task.Delay(180);
         Assert.Equal(7d, viewer.GripLine.Height);
-        Assert.True(viewer.GripLine.TranslatePoint(new Point(0, 0), viewer.WidgetRoot).Y - dockTop >= 8);
+        viewer.UpdateLayout();
+        Assert.Equal(dockCenter, VerticalCenter(viewer.GripLine, viewer.WidgetRoot), 5);
+        var disc = Assert.IsAssignableFrom<FrameworkElement>(viewer.CloseDot.Template.FindName("Disc", viewer.CloseDot));
+        Assert.Equal(dockCenter, VerticalCenter(disc, viewer.WidgetRoot), 5);
         await CheckMinimap(viewer);
         await WaitUntil(() => viewer.Minimap.Visibility == Visibility.Collapsed);
 
@@ -219,7 +227,7 @@ public sealed class WidgetUiTests
 
         app.SetLanguage(UiText.DefaultLanguage);
         HoverGrip(viewer);
-        await AnswerClose(viewer, prompt => prompt.CancelButton);
+        await AnswerClose(viewer, prompt => prompt.CancelButton, capture: true);
         Assert.True(viewer.IsVisible);
         Assert.True(placeholder.IsVisible);
         await AnswerClose(viewer, prompt => prompt.CloseCurrentButton);
@@ -227,6 +235,37 @@ public sealed class WidgetUiTests
         Assert.True(placeholder.IsVisible);
         await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
         Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
+
+        var savedAlbums = GetSavedAlbumMenuItems(placeholder);
+        Assert.Equal(new[] { "photos（未显示）", "未设置相册（当前）" }, savedAlbums.Select(item => item.Header));
+        savedAlbums[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var reopened = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window != placeholder);
+        Assert.Equal(new[] { "photos（当前）", "未设置相册（已显示）" }, GetSavedAlbumMenuItems(reopened).Select(item => item.Header));
+        var (close, _) = GetClosingMenuItems(reopened);
+        close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.False(reopened.IsVisible);
+        Assert.True(placeholder.IsVisible);
+        var closed = store.Load().Albums.Single(item => item.Id == albumId);
+        Assert.False(closed.IsOpen);
+        Assert.Equal("01.webp", Assert.Single(closed.Excluded));
+    }
+
+    private static MenuItem[] GetSavedAlbumMenuItems(WidgetWindow widget)
+    {
+        widget.PopulateContextMenu();
+        var submenu = Assert.Single(widget.Surface.ContextMenu.Items.OfType<MenuItem>(), item => Equals(item.Header, "打开已保存的相册"));
+        return submenu.Items.Cast<MenuItem>().ToArray();
+    }
+
+    private static (MenuItem Close, MenuItem Exit) GetClosingMenuItems(WidgetWindow widget)
+    {
+        widget.PopulateContextMenu();
+        var items = widget.Surface.ContextMenu.Items;
+        var close = Assert.IsType<MenuItem>(items[^2]);
+        var exit = Assert.IsType<MenuItem>(items[^1]);
+        Assert.Equal("关闭此挂件", close.Header);
+        Assert.Equal("退出应用", exit.Header);
+        return (close, exit);
     }
 
     private static async Task CheckTopmostSettings(WidgetWindow widget, WidgetWindow other, LibraryStore store, Guid albumId)
@@ -496,6 +535,8 @@ public sealed class WidgetUiTests
     private static double CanvasWidth(WidgetWindow view) => view.CanvasImage.Width;
     private static string Picture(WidgetWindow view) => AutomationProperties.GetName(view.CanvasImage);
     private static Rect Bounds(Window view) => WindowPlacement.Bounds(new WindowInteropHelper(view).Handle);
+    private static double VerticalCenter(FrameworkElement element, UIElement relativeTo) =>
+        element.TranslatePoint(new Point(0, element.ActualHeight / 2), relativeTo).Y;
 
     private static void AssertAnchor(ScreenAnchor expected, WidgetWindow view)
     {

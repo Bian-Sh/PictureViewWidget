@@ -23,9 +23,13 @@
   <data name="SettingsTitle" xml:space="preserve"><value>相簿設定</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新增小工具</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>開啟已儲存的相簿</value></data>
+  <data name="SavedAlbumEntry" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="AlbumCurrent" xml:space="preserve"><value>目前</value></data>
+  <data name="AlbumShown" xml:space="preserve"><value>已顯示</value></data>
+  <data name="AlbumHidden" xml:space="preserve"><value>未顯示</value></data>
   <data name="Rescan" xml:space="preserve"><value>重新掃描資料夾</value></data>
   <data name="ResetView" xml:space="preserve"><value>重設取景</value></data>
-  <data name="ExitKeep" xml:space="preserve"><value>結束應用程式並保留已開啟的相簿</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>結束應用程式</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>介面語言</value></data>
   <data name="TopmostMenu" xml:space="preserve"><value>始終置頂</value></data>
   <data name="TopmostEnabled" xml:space="preserve"><value>啟用置頂</value></data>

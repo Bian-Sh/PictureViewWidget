@@ -126,7 +126,8 @@
                 <ColumnDefinition Width="72" />
                 <ColumnDefinition Width="18" />
             </Grid.ColumnDefinitions>
-            <StackPanel x:Name="GripZone" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" MouseLeave="OnGripLeave">
+            <StackPanel x:Name="GripZone" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal"
+                        UseLayoutRounding="False" SnapsToDevicePixels="False" MouseLeave="OnGripLeave">
                 <Border x:Name="Grip" Width="72" Height="18" VerticalAlignment="Center" Background="Transparent" Cursor="SizeAll"
                         MouseEnter="OnGripEnter" MouseLeftButtonDown="OnGripDown"
                         ToolTipService.InitialShowDelay="650" ToolTip="{DynamicResource GripTip}"

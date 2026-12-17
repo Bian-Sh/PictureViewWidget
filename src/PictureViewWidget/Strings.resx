@@ -23,9 +23,13 @@
   <data name="SettingsTitle" xml:space="preserve"><value>相册设置</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新建挂件</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>打开已保存的相册</value></data>
+  <data name="SavedAlbumEntry" xml:space="preserve"><value>{0}（{1}）</value></data>
+  <data name="AlbumCurrent" xml:space="preserve"><value>当前</value></data>
+  <data name="AlbumShown" xml:space="preserve"><value>已显示</value></data>
+  <data name="AlbumHidden" xml:space="preserve"><value>未显示</value></data>
   <data name="Rescan" xml:space="preserve"><value>重新扫描</value></data>
   <data name="ResetView" xml:space="preserve"><value>重置取景</value></data>
-  <data name="ExitKeep" xml:space="preserve"><value>退出应用并保留打开的相册</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>退出应用</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>界面语言</value></data>
   <data name="TopmostMenu" xml:space="preserve"><value>始终置顶</value></data>
   <data name="TopmostEnabled" xml:space="preserve"><value>启用置顶</value></data>

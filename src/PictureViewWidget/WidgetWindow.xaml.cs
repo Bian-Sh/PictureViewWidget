@@ -727,8 +727,7 @@ public partial class WidgetWindow : Window
         switch (prompt.Selection)
         {
             case CloseWidgetDialog.Choice.CloseCurrent:
-                _closeConfirmed = true;
-                Close();
+                CloseCurrentWidget();
                 break;
             case CloseWidgetDialog.Choice.ExitAll:
                 _app.ExitKeepingAlbums();
@@ -739,19 +738,34 @@ public partial class WidgetWindow : Window
         }
     }
 
+    private void CloseCurrentWidget()
+    {
+        _closeConfirmed = true;
+        Close();
+    }
+
     private void OnMenuOpening(object sender, ContextMenuEventArgs e)
     {
         _menuOpen = true;
         RefreshControls();
+        PopulateContextMenu();
+    }
+
+    internal void PopulateContextMenu()
+    {
         var menu = Surface.ContextMenu;
         menu.Items.Clear();
         menu.Items.Add(MenuCommand(_app.Text("SelectFolder") + "…", null, ChooseAlbumFolder));
         menu.Items.Add(MenuCommand(_app.Text("SettingsTitle") + "…", "Ctrl+,", EditAlbum));
         menu.Items.Add(MenuCommand(_app.Text("NewWidget"), "Ctrl+N", () => _app.NewAlbum()));
         var albums = new MenuItem { Header = _app.Text("OpenSaved") };
+        var emptyAlbum = _app.Text("EmptyAlbum");
         foreach (var album in _app.Albums)
-            if (album.Id != _album.Id)
-                albums.Items.Add(MenuCommand(album.DisplayName(_app.Text("EmptyAlbum")), null, () => _app.OpenAlbum(album)));
+        {
+            var status = album.Id == _album.Id ? "AlbumCurrent" : album.IsOpen ? "AlbumShown" : "AlbumHidden";
+            var label = _app.Text("SavedAlbumEntry", album.DisplayName(emptyAlbum), _app.Text(status));
+            albums.Items.Add(MenuCommand(label, null, () => _app.OpenAlbum(album)));
+        }
         albums.IsEnabled = albums.Items.Count > 0;
         menu.Items.Add(albums);
         menu.Items.Add(new Separator());
@@ -768,6 +782,7 @@ public partial class WidgetWindow : Window
             languages.Items.Add(item);
         }
         menu.Items.Add(languages);
+        menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), null, CloseCurrentWidget));
         menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, _app.ExitKeepingAlbums));
     }
 

@@ -23,9 +23,13 @@
   <data name="SettingsTitle" xml:space="preserve"><value>Album settings</value></data>
   <data name="NewWidget" xml:space="preserve"><value>New widget</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>Open a saved album</value></data>
+  <data name="SavedAlbumEntry" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="AlbumCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="AlbumShown" xml:space="preserve"><value>Shown</value></data>
+  <data name="AlbumHidden" xml:space="preserve"><value>Not shown</value></data>
   <data name="Rescan" xml:space="preserve"><value>Rescan folder</value></data>
   <data name="ResetView" xml:space="preserve"><value>Reset view</value></data>
-  <data name="ExitKeep" xml:space="preserve"><value>Quit and keep open albums</value></data>
+  <data name="ExitKeep" xml:space="preserve"><value>Quit</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
   <data name="TopmostMenu" xml:space="preserve"><value>Always on top</value></data>
   <data name="TopmostEnabled" xml:space="preserve"><value>Keep widget on top</value></data>
