@@ -1,6 +1,4 @@
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -41,13 +39,40 @@ public sealed class WidgetUiTests
             {
                 var app = new App(profile);
                 app.InitializeComponent();
+                WidgetWindow[] exiting = [];
+                var exitDeadline = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+                exitDeadline.Tick += (_, _) =>
+                {
+                    exitDeadline.Stop();
+                    failure ??= new TimeoutException("退出所有没有结束应用。");
+                    app.ExitKeepingAlbums();
+                };
                 app.Dispatcher.InvokeAsync(async () =>
                 {
-                    try { await ExerciseWindows(app, store, album.Id); }
-                    catch (Exception error) { failure = error; }
-                    finally { app.ExitKeepingAlbums(); }
+                    try
+                    {
+                        await ExerciseWindows(app, store, album.Id);
+                        app.OpenAlbum(app.Albums.Single(item => item.Id == album.Id), activate: false);
+                        exiting = app.Windows.OfType<WidgetWindow>().ToArray();
+                        Assert.Equal(2, exiting.Length);
+                        exitDeadline.Start();
+                        await AnswerClose(exiting[0], prompt => prompt.ExitAllButton, capture: true);
+                    }
+                    catch (Exception error)
+                    {
+                        failure = error;
+                        app.ExitKeepingAlbums();
+                    }
                 }, DispatcherPriority.ApplicationIdle);
                 app.Run();
+                exitDeadline.Stop();
+                if (failure is null)
+                {
+                    Assert.True(app.IsExiting);
+                    Assert.Equal(2, exiting.Length);
+                    Assert.All(exiting, window => Assert.False(window.IsVisible));
+                    Assert.All(store.Load().Albums, item => Assert.True(item.IsOpen));
+                }
             }
             catch (Exception error) { failure = error; }
             if (failure is null)
@@ -58,7 +83,7 @@ public sealed class WidgetUiTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
-        await finished.Task.WaitAsync(TimeSpan.FromSeconds(22));
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(25));
         var parent = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
         if (Path.GetDirectoryName(Path.GetFullPath(directory)) == parent &&
             (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
@@ -193,11 +218,11 @@ public sealed class WidgetUiTests
 
         app.SetLanguage(UiText.DefaultLanguage);
         HoverGrip(viewer);
-        AnswerClose(viewer, 7);
+        await AnswerClose(viewer, prompt => prompt.CancelButton);
         Assert.True(viewer.IsVisible);
         Assert.True(placeholder.IsVisible);
-        AnswerClose(viewer, 6);
-        Assert.False(viewer.IsVisible);
+        await AnswerClose(viewer, prompt => prompt.CloseCurrentButton);
+        await WaitUntil(() => !viewer.IsVisible);
         Assert.True(placeholder.IsVisible);
         await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
         Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
@@ -249,7 +274,7 @@ public sealed class WidgetUiTests
 
     private static double CanvasWidth(WidgetWindow view) => view.CanvasImage.Width;
     private static string Picture(WidgetWindow view) => AutomationProperties.GetName(view.CanvasImage);
-    private static Rect Bounds(WidgetWindow view) => WindowPlacement.Bounds(new WindowInteropHelper(view).Handle);
+    private static Rect Bounds(Window view) => WindowPlacement.Bounds(new WindowInteropHelper(view).Handle);
 
     private static void AssertAnchor(ScreenAnchor expected, WidgetWindow view)
     {
@@ -299,43 +324,20 @@ public sealed class WidgetUiTests
         encoder.Save(stream);
     }
 
-    private static void AnswerClose(WidgetWindow view, int answer)
+    private static async Task AnswerClose(WidgetWindow view, Func<CloseWidgetDialog, Button> choose, bool capture = false)
     {
-        var owner = new WindowInteropHelper(view).Handle;
-        var answered = false;
-        var watch = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(35) };
-        watch.Tick += (_, _) => EnumThreadWindows(GetCurrentThreadId(), (window, _) =>
-        {
-            if (GetWindow(window, 4) != owner)
-                return true;
-            var title = new StringBuilder(80);
-            GetWindowText(window, title, title.Capacity);
-            if (title.ToString() != "关闭挂件")
-                return true;
-            answered = PostMessage(window, 0x0111, (nint)answer, 0);
-            watch.Stop();
-            return false;
-        }, 0);
-        watch.Start();
-        try { view.CloseDot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
-        finally { watch.Stop(); }
-        Assert.True(answered);
+        view.CloseDot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await WaitUntil(() => view.OwnedWindows.OfType<CloseWidgetDialog>().Any(window => window.IsVisible));
+        var dialog = Assert.Single(view.OwnedWindows.OfType<CloseWidgetDialog>());
+        Assert.Same(view, dialog.Owner);
+        Assert.Same(dialog.CancelButton, FocusManager.GetFocusedElement(dialog));
+        var owner = Bounds(view);
+        var prompt = Bounds(dialog);
+        Assert.InRange(Math.Abs((owner.Left + owner.Width / 2) - (prompt.Left + prompt.Width / 2)), 0, 1);
+        Assert.InRange(Math.Abs((owner.Top + owner.Height / 2) - (prompt.Top + prompt.Height / 2)), 0, 1);
+        if (capture)
+            Capture((FrameworkElement)dialog.Content, "08-close-dialog.png", dialog.Background);
+        choose(dialog).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await WaitUntil(() => !dialog.IsVisible);
     }
-
-    private delegate bool WindowCallback(nint window, nint data);
-
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
-
-    [DllImport("user32.dll")]
-    private static extern bool EnumThreadWindows(uint thread, WindowCallback callback, nint data);
-
-    [DllImport("user32.dll")]
-    private static extern nint GetWindow(nint window, uint command);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(nint window, StringBuilder title, int count);
-
-    [DllImport("user32.dll")]
-    private static extern bool PostMessage(nint window, uint message, nint wParam, nint lParam);
 }

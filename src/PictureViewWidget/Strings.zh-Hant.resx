@@ -17,7 +17,9 @@
   <data name="GripName" xml:space="preserve"><value>小工具橫桿</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>關閉這個小工具</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>關閉小工具</value></data>
-  <data name="CloseQuestion" xml:space="preserve"><value>要關閉這個小工具嗎？相簿和取景紀錄會保留。</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>相簿、視窗位置和取景紀錄都會保留。</value></data>
+  <data name="CloseCurrent" xml:space="preserve"><value>關閉目前</value></data>
+  <data name="ExitAll" xml:space="preserve"><value>全部結束</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>相簿設定</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新增小工具</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>開啟已儲存的相簿</value></data>

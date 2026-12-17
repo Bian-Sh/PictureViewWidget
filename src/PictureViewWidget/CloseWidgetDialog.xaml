@@ -1,0 +1,34 @@
+<Window x:Class="PictureViewWidget.CloseWidgetDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource CloseTitle}" Width="366" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ShowInTaskbar="False"
+        Background="#F7F7F5" Foreground="#232624" FontFamily="{DynamicResource UiFont}"
+        Language="{DynamicResource UiLanguage}" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FocusManager.FocusedElement="{Binding ElementName=CancelButton}">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="8,5" />
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="#CFD2CE" BorderThickness="1" Padding="17,15">
+        <StackPanel>
+            <TextBlock Text="{DynamicResource CloseTitle}" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="{DynamicResource CloseQuestion}" TextWrapping="Wrap" Margin="0,6,0,16" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="ExitAllButton" Content="{DynamicResource ExitAll}" Click="OnExitAll" />
+                <Button x:Name="CancelButton" Grid.Column="2" Content="{DynamicResource Cancel}"
+                        IsCancel="True" IsDefault="True" Click="OnCancel" />
+                <Button x:Name="CloseCurrentButton" Grid.Column="4" Content="{DynamicResource CloseCurrent}" Click="OnCloseCurrent" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

@@ -17,7 +17,9 @@
   <data name="GripName" xml:space="preserve"><value>挂件横杆</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>关闭此挂件</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>关闭挂件</value></data>
-  <data name="CloseQuestion" xml:space="preserve"><value>关闭当前挂件？相册和取景记录会保留。</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>相册、窗口位置和取景记录会保留。</value></data>
+  <data name="CloseCurrent" xml:space="preserve"><value>关闭当前</value></data>
+  <data name="ExitAll" xml:space="preserve"><value>退出所有</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>相册设置</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新建挂件</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>打开已保存的相册</value></data>

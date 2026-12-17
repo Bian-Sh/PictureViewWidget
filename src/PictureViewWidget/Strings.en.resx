@@ -17,7 +17,9 @@
   <data name="GripName" xml:space="preserve"><value>Widget handle</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>Close this widget</value></data>
   <data name="CloseTitle" xml:space="preserve"><value>Close widget</value></data>
-  <data name="CloseQuestion" xml:space="preserve"><value>Close this widget? Your album and image views will be saved.</value></data>
+  <data name="CloseQuestion" xml:space="preserve"><value>Your albums, window positions, and image views will be kept.</value></data>
+  <data name="CloseCurrent" xml:space="preserve"><value>Close current</value></data>
+  <data name="ExitAll" xml:space="preserve"><value>Exit all</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Album settings</value></data>
   <data name="NewWidget" xml:space="preserve"><value>New widget</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>Open a saved album</value></data>

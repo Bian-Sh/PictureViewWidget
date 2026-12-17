@@ -32,6 +32,7 @@ public partial class WidgetWindow : Window
     private int _requestedIndex = -1;
     private nint _hwnd;
     private bool _hovered, _canvasHovered, _menuOpen, _dialogOpen, _arranging, _moving, _closed, _startupReady;
+    private bool _closeConfirmed;
     private Drag _drag;
     private Point _start, _last, _lastHovered = new(double.NaN, double.NaN);
     private Point? _mapPointer;
@@ -700,15 +701,42 @@ public partial class WidgetWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_app.IsExiting)
+        if (_app.IsExiting || _closeConfirmed)
             return;
+        e.Cancel = true;
+        if (_dialogOpen)
+            return;
+
         _dialogOpen = true;
         RefreshControls();
-        e.Cancel = MessageBox.Show(this, _app.Text("CloseQuestion"), _app.Text("CloseTitle"),
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes;
-        _dialogOpen = false;
-        if (e.Cancel)
-            RefreshControls();
+        // 等关闭事件返回后再打开模态窗口，避免选择退出所有时重入关闭流程。
+        Dispatcher.InvokeAsync(ConfirmClose);
+    }
+
+    private void ConfirmClose()
+    {
+        if (_closed || _app.IsExiting)
+            return;
+
+        var prompt = new CloseWidgetDialog(this);
+        try { prompt.ShowDialog(); }
+        finally { _dialogOpen = false; }
+
+        if (_closed || _app.IsExiting)
+            return;
+        switch (prompt.Selection)
+        {
+            case CloseWidgetDialog.Choice.CloseCurrent:
+                _closeConfirmed = true;
+                Close();
+                break;
+            case CloseWidgetDialog.Choice.ExitAll:
+                _app.ExitKeepingAlbums();
+                break;
+            default:
+                RefreshControls();
+                break;
+        }
     }
 
     private void OnMenuOpening(object sender, ContextMenuEventArgs e)
