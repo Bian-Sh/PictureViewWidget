@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -218,7 +217,7 @@ public partial class WidgetWindow : Window
 
     private void ApplyBounds(Rect target, double dpi)
     {
-        _targetCanvas = new Size(target.Width / dpi, Math.Max(1, target.Height / dpi - WindowPlacement.DockHeight));
+        _targetCanvas = WindowPlacement.CanvasSize(target, dpi);
         _arranging = true;
         try { WindowPlacement.Apply(_hwnd, target); }
         finally { _arranging = false; }
@@ -440,8 +439,7 @@ public partial class WidgetWindow : Window
 
     private void ShowZoom()
     {
-        var percent = _viewport.Scale * VisualTreeHelper.GetDpi(this).DpiScaleX * 100;
-        ZoomText.Text = percent.ToString(percent < 1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
+        ZoomText.Text = UiText.ScalePercent(_viewport.Scale * VisualTreeHelper.GetDpi(this).DpiScaleX);
         EmptyPromptContent.Visibility = Visibility.Hidden;
         Fade(ZoomBadge, 1);
         _zoomIdle.Stop();
@@ -808,10 +806,9 @@ public partial class WidgetWindow : Window
         SetCanvasHover(Surface.IsMouseOver);
         SetHover(WidgetRoot.IsMouseOver);
         if (saved)
-        {
             _app.SaveSoon();
+        if (saved || dialog.FilesRecycled)
             await Reload();
-        }
         else
             RefreshControls();
     }

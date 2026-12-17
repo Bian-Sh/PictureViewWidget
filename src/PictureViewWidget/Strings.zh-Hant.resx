@@ -35,11 +35,18 @@
   <data name="AlbumFiles" xml:space="preserve"><value>相簿檔案</value></data>
   <data name="ThumbnailColumn" xml:space="preserve"><value>縮圖</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>檔案名稱</value></data>
-  <data name="FileStatusColumn" xml:space="preserve"><value>狀態</value></data>
+  <data name="CropColumn" xml:space="preserve"><value>裁切</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>實際縮放 {0}，完整顯示 {1}&#10;原圖範圍：起點 {2:0}, {3:0}，大小 {4:0} × {5:0} px&#10;畫布 {6:0} × {7:0} DIP，已儲存中心 {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>選取列</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>已選取 {0} 項</value></data>
-  <data name="ToggleExclusions" xml:space="preserve"><value>切換排除</value></data>
-  <data name="ToggleExclusionsTip" xml:space="preserve"><value>切換所選檔案的排除狀態（空白鍵）</value></data>
+  <data name="SelectAllFiles" xml:space="preserve"><value>全選</value></data>
+  <data name="InvertSelection" xml:space="preserve"><value>反向選取</value></data>
+  <data name="RevealFile" xml:space="preserve"><value>定位檔案</value></data>
+  <data name="RevealFailed" xml:space="preserve"><value>無法在檔案總管中選取「{0}」。請確認檔案仍然存在。</value></data>
+  <data name="DeleteFiles" xml:space="preserve"><value>刪除</value></data>
+  <data name="RecycleConfirm" xml:space="preserve"><value>將選取的 {0} 個檔案移至 Windows 資源回收筒？此操作會立即生效，取消相簿設定不會復原。</value></data>
+  <data name="RecycleFailed" xml:space="preserve"><value>未能確認下列檔案已移至資源回收筒。磁碟不支援回收時，不會改為永久刪除：</value></data>
+  <data name="MoreFiles" xml:space="preserve"><value>另有 {0} 項</value></data>
   <data name="Exclude" xml:space="preserve"><value>排除</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>自動播放幻燈片</value></data>

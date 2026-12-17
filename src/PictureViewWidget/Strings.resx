@@ -35,11 +35,18 @@
   <data name="AlbumFiles" xml:space="preserve"><value>相册文件</value></data>
   <data name="ThumbnailColumn" xml:space="preserve"><value>缩略图</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>文件名</value></data>
-  <data name="FileStatusColumn" xml:space="preserve"><value>状态</value></data>
+  <data name="CropColumn" xml:space="preserve"><value>裁剪</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>实际缩放 {0}，完整适应 {1}&#10;原图范围：起点 {2:0}, {3:0}，大小 {4:0} × {5:0} px&#10;画布 {6:0} × {7:0} DIP，已保存中心 {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>选择行</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>已选 {0} 项</value></data>
-  <data name="ToggleExclusions" xml:space="preserve"><value>反选排除</value></data>
-  <data name="ToggleExclusionsTip" xml:space="preserve"><value>切换所选文件的排除状态（空格）</value></data>
+  <data name="SelectAllFiles" xml:space="preserve"><value>全选</value></data>
+  <data name="InvertSelection" xml:space="preserve"><value>反选</value></data>
+  <data name="RevealFile" xml:space="preserve"><value>定位文件</value></data>
+  <data name="RevealFailed" xml:space="preserve"><value>无法在资源管理器中定位「{0}」。请确认文件仍然存在。</value></data>
+  <data name="DeleteFiles" xml:space="preserve"><value>删除</value></data>
+  <data name="RecycleConfirm" xml:space="preserve"><value>将所选 {0} 个文件移入 Windows 回收站？此操作立即生效，取消相册设置不会撤销删除。</value></data>
+  <data name="RecycleFailed" xml:space="preserve"><value>未能确认以下文件已移入回收站。若磁盘不支持回收，不会改为永久删除：</value></data>
+  <data name="MoreFiles" xml:space="preserve"><value>另有 {0} 项</value></data>
   <data name="Exclude" xml:space="preserve"><value>排除</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>自动轮播</value></data>

@@ -34,6 +34,12 @@ internal static class WindowPlacement
 
     public static ScreenAnchor Anchor(Rect rect, double dpi) => new(rect.Left + rect.Width / 2, rect.Bottom - GripInset * dpi);
 
+    public static Size CanvasSize(Rect rect, double dpi) =>
+        new(rect.Width / dpi, Math.Max(1, rect.Height / dpi - DockHeight));
+
+    public static Size FittedCanvasSize(Size photo, double widthDip, Rect workArea, double dpi) =>
+        CanvasSize(new Rect(Measure(photo, widthDip, workArea.Size, dpi)), dpi);
+
     public static (Rect Area, double Dpi) WorkArea(ScreenAnchor? anchor)
     {
         var point = anchor is { } saved ? new NativePoint((int)saved.X, (int)saved.Y) : new NativePoint(0, 0);

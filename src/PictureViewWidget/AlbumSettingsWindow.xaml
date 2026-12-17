@@ -58,21 +58,50 @@
             <CheckBox x:Name="Recursive" Content="{DynamicResource IncludeChildren}" Margin="0,11,0,15" Checked="OnRecursive" Unchecked="OnRecursive" />
         </StackPanel>
 
-        <DockPanel Grid.Row="1" Margin="0,0,0,7">
-            <Button x:Name="ToggleExclusions" DockPanel.Dock="Right" Style="{StaticResource Action}" IsEnabled="False"
-                    Content="{DynamicResource ToggleExclusions}" ToolTip="{DynamicResource ToggleExclusionsTip}" Click="OnToggleExclusions" />
-            <TextBlock x:Name="SelectionCount" DockPanel.Dock="Right" Margin="8,0,10,0" Foreground="#426B5D" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{DynamicResource FilePreview}" FontWeight="SemiBold" />
-                <TextBlock x:Name="FileCount" Foreground="#656C67" Margin="9,0,0,0" />
-            </StackPanel>
-        </DockPanel>
+        <StackPanel Grid.Row="1" Margin="0,0,0,7">
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock x:Name="SelectionCount" DockPanel.Dock="Right" Foreground="#426B5D" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{DynamicResource FilePreview}" FontWeight="SemiBold" />
+                    <TextBlock x:Name="FileCount" Foreground="#656C67" Margin="9,0,0,0" />
+                </StackPanel>
+            </DockPanel>
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button x:Name="SelectAllFiles" Style="{StaticResource Action}" IsEnabled="False" Padding="9,5"
+                            Content="{DynamicResource SelectAllFiles}" Click="OnSelectAllFiles" />
+                    <Button x:Name="InvertSelection" Style="{StaticResource Action}" IsEnabled="False" Padding="9,5" Margin="6,0,0,0"
+                            Content="{DynamicResource InvertSelection}" Click="OnInvertSelection" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="RevealFile" Style="{StaticResource Action}" IsEnabled="False" Padding="9,5" Click="OnRevealFile"
+                            AutomationProperties.Name="{DynamicResource RevealFile}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="14" Height="14" Stretch="Uniform" Stroke="#426B5D" StrokeThickness="1.5"
+                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0"
+                                  Data="M 3,7 A 2,2 0 0 1 5,5 H 9 L 11,7 H 19 A 2,2 0 0 1 21,9 V 10 M 3,7 V 17 A 2,2 0 0 0 5,19 H 18 A 2,2 0 0 0 20,17 L 22,10 H 7 L 4,17" />
+                            <TextBlock Text="{DynamicResource RevealFile}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="DeleteFiles" Style="{StaticResource Action}" IsEnabled="False" Padding="9,5" Click="OnDeleteFiles"
+                            Foreground="#963D37" Margin="6,0,0,0" AutomationProperties.Name="{DynamicResource DeleteFiles}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="13" Height="14" Stretch="Uniform" Stroke="#963D37" StrokeThickness="1.5"
+                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0"
+                                  Data="M 3,6 H 21 M 19,6 V 20 A 1,1 0 0 1 18,21 H 6 A 1,1 0 0 1 5,20 V 6 M 9,6 V 3 H 15 V 6 M 10,10 V 17 M 14,10 V 17" />
+                            <TextBlock Text="{DynamicResource DeleteFiles}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
         <Grid Grid.Row="2">
             <DataGrid x:Name="Files" Background="White" BorderBrush="#CFD2CE" BorderThickness="1"
                       AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
-                      CanUserResizeRows="False" CanUserResizeColumns="False" CanUserReorderColumns="False" CanUserSortColumns="False"
+                      CanUserResizeRows="False" CanUserResizeColumns="False" CanUserReorderColumns="False" CanUserSortColumns="True"
                       HeadersVisibility="All" RowHeaderWidth="25" ColumnHeaderHeight="32" RowHeight="44"
                       SelectionUnit="FullRow" SelectionMode="Extended" SelectionChanged="OnFileSelectionChanged" PreviewKeyDown="OnFilesKeyDown"
+                      PreviewMouseLeftButtonDown="OnFilesMouseDown" PreviewMouseMove="OnFilesMouseMove" PreviewMouseLeftButtonUp="OnFilesMouseUp"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E8EBE8"
                       ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -103,11 +132,39 @@
                         <Setter Property="Padding" Value="9,0" />
                         <Setter Property="VerticalContentAlignment" Value="Center" />
                         <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridColumnHeader">
+                                    <Border x:Name="ColumnFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <ContentPresenter VerticalAlignment="Center" />
+                                            <Path x:Name="SortArrow" Grid.Column="1" Visibility="Collapsed" Stretch="None" Width="9" Height="6"
+                                                  Margin="4,0,0,0" VerticalAlignment="Center" Stroke="#426B5D" StrokeThickness="1.35"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ColumnFrame" Property="Background" Value="#DEE9E2" /></Trigger>
+                                        <Trigger Property="SortDirection" Value="Ascending">
+                                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="SortArrow" Property="Data" Value="M 1,5 L 4.5,1 L 8,5" />
+                                        </Trigger>
+                                        <Trigger Property="SortDirection" Value="Descending">
+                                            <Setter TargetName="SortArrow" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="SortArrow" Property="Data" Value="M 1,1 L 4.5,5 L 8,1" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                 </DataGrid.ColumnHeaderStyle>
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow">
                         <Setter Property="Background" Value="White" />
+                        <Setter Property="Foreground" Value="#232624" />
                         <Style.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F3F7F4" /></Trigger>
                             <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#DCEFE6" /></Trigger>
@@ -118,6 +175,7 @@
                     <Style TargetType="DataGridCell">
                         <Setter Property="Padding" Value="8,0" />
                         <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="Foreground" Value="#232624" />
                         <Setter Property="BorderBrush" Value="Transparent" />
                         <Setter Property="BorderThickness" Value="1" />
                         <Setter Property="Template">
@@ -136,7 +194,7 @@
                     </Style>
                 </DataGrid.CellStyle>
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="90">
+                    <DataGridTemplateColumn Width="90" CanUserSort="False">
                         <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource ThumbnailColumn}" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -147,21 +205,32 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="*" MinWidth="104">
+                    <DataGridTemplateColumn Width="*" MinWidth="104" SortMemberPath="Name" CanUserSort="True">
                         <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource FileNameColumn}" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                <StackPanel ToolTip="{Binding FullPath}">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Status}" Foreground="#963D37" FontSize="11">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="96">
-                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource FileStatusColumn}" /></DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn Width="113" CanUserSort="False">
+                        <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource CropColumn}" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Status}" Foreground="#9A3A33" /></DataTemplate>
+                            <DataTemplate><TextBlock Text="{Binding CropLabel}" ToolTip="{Binding CropDetail}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="72">
+                    <DataGridTemplateColumn Width="82" SortMemberPath="IsExcluded" CanUserSort="True">
                         <DataGridTemplateColumn.Header><TextBlock Text="{DynamicResource Exclude}" /></DataGridTemplateColumn.Header>
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>

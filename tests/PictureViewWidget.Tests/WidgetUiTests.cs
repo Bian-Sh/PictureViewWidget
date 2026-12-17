@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -234,23 +236,38 @@ public sealed class WidgetUiTests
         Assert.Equal("Files: 3", settings.FileCount.Text);
         Assert.Equal("Include subfolders", settings.Recursive.Content);
         Assert.False(settings.Startup.IsEnabled);
-        Assert.False(settings.ToggleExclusions.IsEnabled);
+        Assert.False(settings.RevealFile.IsEnabled);
+        Assert.False(settings.DeleteFiles.IsEnabled);
         Assert.Equal(DataGridSelectionMode.Extended, files.SelectionMode);
         Assert.Equal(DataGridSelectionUnit.FullRow, files.SelectionUnit);
         Assert.Equal(DataGridHeadersVisibility.All, files.HeadersVisibility);
-        Assert.Equal(new[] { "Thumbnail", "File name", "Status", "Exclude" },
+        Assert.Equal(new[] { "Thumbnail", "File name", "Crop", "Exclude" },
             files.Columns.Select(column => Assert.IsType<TextBlock>(column.Header).Text));
 
         await WaitUntil(() => files.ItemContainerGenerator.ContainerFromIndex(0) is FrameworkElement row &&
             row.DataContext?.GetType().GetProperty("Thumbnail")?.GetValue(row.DataContext) is BitmapSource);
         var rows = Enumerable.Range(0, 3).Select(index => Assert.IsType<DataGridRow>(files.ItemContainerGenerator.ContainerFromIndex(index))).ToArray();
+        var items = rows.Select(row => row.Item).ToArray();
         var boxes = rows.Select(row => Assert.IsType<CheckBox>(FindVisual<CheckBox>(row))).ToArray();
         Assert.Equal(ClickMode.Press, Assert.IsType<DataGridRowHeader>(FindVisual<DataGridRowHeader>(rows[0])).ClickMode);
+        Assert.Contains("%", (string)rows[0].Item.GetType().GetProperty("CropLabel")!.GetValue(rows[0].Item)!);
+
+        settings.SelectAllFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(3, files.SelectedItems.Count);
+        settings.InvertSelection.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Empty(files.SelectedItems);
+        files.SelectedItems.Add(items[0]);
+        settings.InvertSelection.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(2, files.SelectedItems.Count);
+        Assert.Contains(items[1], files.SelectedItems.Cast<object>());
+        Assert.Contains(items[2], files.SelectedItems.Cast<object>());
+        files.UnselectAll();
 
         boxes[0].SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-        files.SelectedItems.Add(rows[0].Item);
-        files.SelectedItems.Add(rows[2].Item);
-        Assert.True(settings.ToggleExclusions.IsEnabled);
+        files.SelectedItems.Add(items[0]);
+        files.SelectedItems.Add(items[2]);
+        Assert.True(settings.DeleteFiles.IsEnabled);
+        Assert.False(settings.RevealFile.IsEnabled);
         Assert.Equal("2 selected", settings.SelectionCount.Text);
 
         var source = PresentationSource.FromVisual(settings);
@@ -263,7 +280,8 @@ public sealed class WidgetUiTests
         Assert.False(boxes[1].IsChecked);
         Assert.True(boxes[2].IsChecked);
 
-        settings.ToggleExclusions.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        files.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent });
         Assert.True(boxes[0].IsChecked);
         Assert.False(boxes[1].IsChecked);
         Assert.False(boxes[2].IsChecked);
@@ -272,17 +290,62 @@ public sealed class WidgetUiTests
         Assert.False(rows[1].IsSelected);
         Assert.True(rows[2].IsSelected);
         Assert.Empty(album.Excluded);
+
+        var click = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        {
+            RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent,
+            Source = Assert.IsType<DataGridCell>(FindVisual<DataGridCell>(rows[0]))
+        };
+        files.RaiseEvent(click);
+        Assert.True(click.Handled);
+        Assert.Same(items[2], Assert.Single(files.SelectedItems.Cast<object>()));
+        Assert.True(settings.RevealFile.IsEnabled);
+
+        files.SelectedItems.Add(items[0]);
+        var gutter = Assert.IsType<DataGridRowHeader>(FindVisual<DataGridRowHeader>(rows[0]));
+        files.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        { RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent, Source = gutter });
+        files.UnselectAll();
+        files.SelectedItems.Add(items[0]);
+        files.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+        { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent, Source = gutter });
+        Assert.Same(items[2], Assert.Single(files.SelectedItems.Cast<object>()));
+
+        await SortFiles(files, "Name", ListSortDirection.Ascending);
+        Assert.Same(items[0], files.Items[0]);
+        await SortFiles(files, "Name", ListSortDirection.Descending);
+        Assert.Same(items[2], files.Items[0]);
+        await SortFiles(files, "IsExcluded", ListSortDirection.Ascending);
+        Assert.Same(items[0], files.Items[2]);
+        await SortFiles(files, "IsExcluded", ListSortDirection.Descending);
+        Assert.Same(items[0], files.Items[0]);
+        if (!files.SelectedItems.Contains(items[0]))
+            files.SelectedItems.Add(items[0]);
+
         await settings.Dispatcher.InvokeAsync(settings.UpdateLayout, DispatcherPriority.Loaded);
         Capture((FrameworkElement)settings.Content, "06-offline-settings.png", settings.Background);
         settings.SaveSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    private static T? FindVisual<T>(DependencyObject parent) where T : DependencyObject
+    private static async Task SortFiles(DataGrid files, string property, ListSortDirection direction)
+    {
+        var header = Assert.IsType<DataGridColumnHeader>(FindVisual<DataGridColumnHeader>(files,
+            item => item.Column?.SortMemberPath == property));
+        var onClick = typeof(DataGridColumnHeader).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(onClick);
+        onClick.Invoke(header, null);
+        await WaitUntil(() => header.Column.SortDirection == direction &&
+            files.Items.SortDescriptions.Any(sort => sort.PropertyName == property && sort.Direction == direction));
+    }
+
+    private static T? FindVisual<T>(DependencyObject parent, Func<T, bool>? match = null) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
         {
             var child = VisualTreeHelper.GetChild(parent, index);
-            if ((child as T ?? FindVisual<T>(child)) is { } result)
+            if (child is T item && (match is null || match(item)))
+                return item;
+            if (FindVisual(child, match) is { } result)
                 return result;
         }
         return null;

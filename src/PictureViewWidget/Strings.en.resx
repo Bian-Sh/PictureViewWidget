@@ -35,11 +35,18 @@
   <data name="AlbumFiles" xml:space="preserve"><value>Album files</value></data>
   <data name="ThumbnailColumn" xml:space="preserve"><value>Thumbnail</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>File name</value></data>
-  <data name="FileStatusColumn" xml:space="preserve"><value>Status</value></data>
+  <data name="CropColumn" xml:space="preserve"><value>Crop</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>Shown at {0}; fit at {1}&#10;Source: origin {2:0}, {3:0}; size {4:0} × {5:0} px&#10;Canvas {6:0} × {7:0} DIP; saved center {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>Select rows</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>{0} selected</value></data>
-  <data name="ToggleExclusions" xml:space="preserve"><value>Toggle exclusion</value></data>
-  <data name="ToggleExclusionsTip" xml:space="preserve"><value>Toggle exclusion for selected files (Space)</value></data>
+  <data name="SelectAllFiles" xml:space="preserve"><value>Select all</value></data>
+  <data name="InvertSelection" xml:space="preserve"><value>Invert selection</value></data>
+  <data name="RevealFile" xml:space="preserve"><value>Show file</value></data>
+  <data name="RevealFailed" xml:space="preserve"><value>Could not select “{0}” in File Explorer. Check that the file still exists.</value></data>
+  <data name="DeleteFiles" xml:space="preserve"><value>Delete</value></data>
+  <data name="RecycleConfirm" xml:space="preserve"><value>Move to the Windows Recycle Bin ({0} selected)? This takes effect immediately, even if you cancel album settings.</value></data>
+  <data name="RecycleFailed" xml:space="preserve"><value>Could not confirm that these files were recycled. Files are not permanently deleted if recycling is unavailable:</value></data>
+  <data name="MoreFiles" xml:space="preserve"><value>and {0} more</value></data>
   <data name="Exclude" xml:space="preserve"><value>Exclude</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>Exclude {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>Autoplay slideshow</value></data>

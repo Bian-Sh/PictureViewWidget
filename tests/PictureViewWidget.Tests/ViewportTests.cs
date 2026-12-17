@@ -145,6 +145,31 @@ public sealed class ViewportTests
         Assert.Equal(work.Bottom, constrained.Bottom);
     }
 
+    [Fact]
+    public void SavedCropSurvivesWidthChangesAndFitScaleDependsOnSourcePixels()
+    {
+        var work = new Rect(0, 0, 1920, 1080);
+        var image = new Size(1200, 800);
+        var view = new Viewport();
+        var saved = new ViewState(2, .62, .36);
+        view.Open(image, saved, WindowPlacement.FittedCanvasSize(image, 480, work, 1));
+        var crop = view.VisibleSource;
+        Assert.Equal("80%", UiText.ScalePercent(view.Scale));
+
+        view.Open(image, saved, WindowPlacement.FittedCanvasSize(image, 720, work, 1));
+        Assert.Equal("120%", UiText.ScalePercent(view.Scale));
+        Assert.Equal(crop.X, view.VisibleSource.X, 8);
+        Assert.Equal(crop.Y, view.VisibleSource.Y, 8);
+        Assert.Equal(crop.Width, view.VisibleSource.Width, 8);
+        Assert.Equal(crop.Height, view.VisibleSource.Height, 8);
+
+        var larger = new Size(2400, 1600);
+        view.Open(larger, ViewState.Fit, WindowPlacement.FittedCanvasSize(larger, 480, work, 1));
+        Assert.Equal("20%", UiText.ScalePercent(view.Scale));
+        view.Open(image, ViewState.Fit, WindowPlacement.FittedCanvasSize(image, 480, work, 1));
+        Assert.Equal("40%", UiText.ScalePercent(view.Scale));
+    }
+
     private static Viewport Create()
     {
         var view = new Viewport();

@@ -20,6 +20,12 @@ internal static class UiText
 
     public static CultureInfo Culture(string language) => CultureInfo.GetCultureInfo(Normalize(language));
 
+    public static string ScalePercent(double scale)
+    {
+        var percent = scale * 100;
+        return percent.ToString(percent < 1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
+    }
+
     public static string Get(string language, string key, params object[] args)
     {
         var culture = Culture(language);

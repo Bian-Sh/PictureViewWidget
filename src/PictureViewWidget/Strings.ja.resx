@@ -35,11 +35,18 @@
   <data name="AlbumFiles" xml:space="preserve"><value>アルバムのファイル</value></data>
   <data name="ThumbnailColumn" xml:space="preserve"><value>画像</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>ファイル名</value></data>
-  <data name="FileStatusColumn" xml:space="preserve"><value>状態</value></data>
+  <data name="CropColumn" xml:space="preserve"><value>表示範囲</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>表示倍率 {0}、全体表示 {1}&#10;元画像の範囲：位置 {2:0}, {3:0}、サイズ {4:0} × {5:0} px&#10;キャンバス {6:0} × {7:0} DIP、保存済みの中心 {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>行を選択</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>{0} 件を選択</value></data>
-  <data name="ToggleExclusions" xml:space="preserve"><value>除外を切り替え</value></data>
-  <data name="ToggleExclusionsTip" xml:space="preserve"><value>選択したファイルの除外を切り替えます（Space）</value></data>
+  <data name="SelectAllFiles" xml:space="preserve"><value>すべて選択</value></data>
+  <data name="InvertSelection" xml:space="preserve"><value>選択を反転</value></data>
+  <data name="RevealFile" xml:space="preserve"><value>場所を開く</value></data>
+  <data name="RevealFailed" xml:space="preserve"><value>エクスプローラーで「{0}」を選択できませんでした。ファイルが存在するか確認してください。</value></data>
+  <data name="DeleteFiles" xml:space="preserve"><value>削除</value></data>
+  <data name="RecycleConfirm" xml:space="preserve"><value>選択した {0} 件を Windows のごみ箱に移動しますか？ アルバム設定をキャンセルしても元に戻りません。</value></data>
+  <data name="RecycleFailed" xml:space="preserve"><value>次のファイルをごみ箱に移動できませんでした。ごみ箱を使用できない場合は完全には削除しません：</value></data>
+  <data name="MoreFiles" xml:space="preserve"><value>ほか {0} 件</value></data>
   <data name="Exclude" xml:space="preserve"><value>除外</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>{0} を除外</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>スライドショーの自動再生</value></data>
