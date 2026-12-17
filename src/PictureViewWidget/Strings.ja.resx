@@ -27,6 +27,9 @@
   <data name="ResetView" xml:space="preserve"><value>表示をリセット</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>開いているアルバムを保持して終了</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>表示言語</value></data>
+  <data name="TopmostMenu" xml:space="preserve"><value>常に手前に表示</value></data>
+  <data name="TopmostEnabled" xml:space="preserve"><value>常に手前に表示する</value></data>
+  <data name="TopmostDuringFullscreen" xml:space="preserve"><value>全画面アプリの前にも表示する</value></data>
   <data name="FolderLabel" xml:space="preserve"><value>画像フォルダー</value></data>
   <data name="SelectFolder" xml:space="preserve"><value>画像フォルダーを選択</value></data>
   <data name="SelectShort" xml:space="preserve"><value>選択…</value></data>

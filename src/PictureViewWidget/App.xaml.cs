@@ -13,6 +13,7 @@ public partial class App : Application
     private const string StartupName = "PictureViewWidget";
     private readonly Dictionary<Guid, WidgetWindow> _windows = [];
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    private readonly DispatcherTimer _topmostTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private LibraryStore? _store;
     private LibraryState _library = new();
     private ResourceDictionary? _localeResources;
@@ -62,6 +63,7 @@ public partial class App : Application
         ApplyLanguageResources();
         Placeholder = AlbumImages.ColorCard();
         _saveTimer.Tick += (_, _) => SaveNow();
+        _topmostTimer.Tick += (_, _) => UpdateTopmostWindows();
         var open = _library.Albums.Where(album => album.IsOpen).ToList();
         if (open.Count == 0)
         {
@@ -138,6 +140,7 @@ public partial class App : Application
         if (activate || _library.LastAlbum is null)
             MarkActive(album);
         window.Show();
+        UpdateTopmostWindows();
         SaveSoon();
     }
 
@@ -153,7 +156,10 @@ public partial class App : Application
     {
         _windows.Remove(album.Id);
         if (!IsExiting)
+        {
             album.IsOpen = false;
+            UpdateTopmostWindows();
+        }
         _dirty = true;
         SaveNow();
     }
@@ -174,6 +180,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _topmostTimer.Stop();
         SaveNow();
         if (_ownsInstance)
             _instance?.ReleaseMutex();
@@ -186,6 +193,20 @@ public partial class App : Application
         _dirty = true;
         _saveTimer.Stop();
         _saveTimer.Start();
+    }
+
+    internal void UpdateTopmostWindows()
+    {
+        if (IsExiting)
+            return;
+
+        var watchingFullscreen = _windows.Values.Any(window => window.WantsTopmost);
+        if (_topmostTimer.IsEnabled != watchingFullscreen)
+            _topmostTimer.IsEnabled = watchingFullscreen;
+
+        var foreground = watchingFullscreen ? WindowPlacement.ReadForegroundCoverage() : null;
+        foreach (var window in _windows.Values)
+            window.ApplyTopmostPolicy(foreground);
     }
 
     private void SaveNow()

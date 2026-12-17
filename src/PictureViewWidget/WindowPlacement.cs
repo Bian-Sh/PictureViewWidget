@@ -1,12 +1,18 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 
 namespace PictureViewWidget;
+
+internal readonly record struct ForegroundCoverage(nint Window, Rect ClientBounds);
 
 internal static class WindowPlacement
 {
     public const double DockHeight = 26;
     public const double GripInset = DockHeight / 2;
+    private const int WindowStyle = -16;
+    private const int Caption = 0x00C00000;
+    private const uint ZOrderOnly = 0x0213;
 
     public static Rect Fit(Size photo, double widthDip, ScreenAnchor anchor, Rect workArea, double dpi)
     {
@@ -58,6 +64,49 @@ internal static class WindowPlacement
     public static void Move(nint window, Point origin) =>
         SetWindowPos(window, 0, (int)Math.Round(origin.X), (int)Math.Round(origin.Y), 0, 0, 0x0015);
 
+    public static void SetZOrderWithoutActivating(nint window, bool topmost) =>
+        SetWindowPos(window, topmost ? -1 : 1, 0, 0, 0, 0, ZOrderOnly);
+
+    public static ForegroundCoverage? ReadForegroundCoverage()
+    {
+        var window = GetForegroundWindow();
+        if (window == 0 || GetWindowThreadProcessId(window, out var processId) == 0 || processId == Environment.ProcessId ||
+            !IsWindowVisible(window) || IsIconic(window))
+            return null;
+
+        // 最大化的带标题栏窗口不是全屏应用，即使任务栏设置为自动隐藏。
+        if (IsZoomed(window) && (GetWindowLong(window, WindowStyle) & Caption) == Caption)
+            return null;
+
+        var className = new StringBuilder(64);
+        GetClassName(window, className, className.Capacity);
+        if (className.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" ||
+            !GetClientRect(window, out var client) || client.Right <= client.Left || client.Bottom <= client.Top)
+            return null;
+
+        var origin = new NativePoint(client.Left, client.Top);
+        var end = new NativePoint(client.Right, client.Bottom);
+        if (!ClientToScreen(window, ref origin) || !ClientToScreen(window, ref end))
+            return null;
+
+        return new ForegroundCoverage(window, new Rect(new Point(origin.X, origin.Y), new Point(end.X, end.Y)));
+    }
+
+    public static bool CoversWindowDisplay(nint window, Rect candidate)
+    {
+        var monitor = MonitorFromWindow(window, 2);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return monitor != 0 && GetMonitorInfo(monitor, ref info) && CoversScreen(candidate, info.Monitor.AsRect());
+    }
+
+    internal static bool CoversScreen(Rect candidate, Rect screen)
+    {
+        const double pixel = 1;
+        return !candidate.IsEmpty && !screen.IsEmpty &&
+            candidate.Left <= screen.Left + pixel && candidate.Top <= screen.Top + pixel &&
+            candidate.Right >= screen.Right - pixel && candidate.Bottom >= screen.Bottom - pixel;
+    }
+
     public static void ClearFrame(nint window)
     {
         uint square = 1;
@@ -87,6 +136,9 @@ internal static class WindowPlacement
     [DllImport("user32.dll")]
     private static extern nint MonitorFromPoint(NativePoint point, uint flags);
 
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromWindow(nint window, uint flags);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
 
@@ -95,6 +147,33 @@ internal static class WindowPlacement
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(nint window, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(nint window, StringBuilder name, int capacity);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowLong(nint window, int index);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetClientRect(nint window, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool ClientToScreen(nint window, ref NativePoint point);
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);

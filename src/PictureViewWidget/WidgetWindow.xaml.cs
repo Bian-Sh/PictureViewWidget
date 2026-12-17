@@ -32,6 +32,8 @@ public partial class WidgetWindow : Window
     private nint _hwnd;
     private bool _hovered, _canvasHovered, _menuOpen, _dialogOpen, _arranging, _moving, _closed, _startupReady;
     private bool _closeConfirmed;
+    private bool _yieldingToFullscreen;
+    private nint _pinnedOverFullscreen;
     private Drag _drag;
     private Point _start, _last, _lastHovered = new(double.NaN, double.NaN);
     private Point? _mapPointer;
@@ -755,6 +757,7 @@ public partial class WidgetWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuCommand(_app.Text("Rescan"), null, async () => await Reload()));
         menu.Items.Add(MenuCommand(_app.Text("ResetView"), "Home", ResetView));
+        menu.Items.Add(CreateTopmostMenu());
         menu.Items.Add(new Separator());
         var languages = new MenuItem { Header = _app.Text("LanguageMenu") };
         foreach (var (language, name) in UiText.Languages)
@@ -766,6 +769,59 @@ public partial class WidgetWindow : Window
         }
         menu.Items.Add(languages);
         menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, _app.ExitKeepingAlbums));
+    }
+
+    internal MenuItem CreateTopmostMenu()
+    {
+        var menu = new MenuItem { Header = _app.Text("TopmostMenu") };
+        var enable = new MenuItem
+        {
+            Header = _app.Text("TopmostEnabled"), IsCheckable = true,
+            IsChecked = _album.AlwaysOnTop, StaysOpenOnClick = true
+        };
+        var fullscreen = new MenuItem
+        {
+            Header = _app.Text("TopmostDuringFullscreen"), IsCheckable = true,
+            IsChecked = _album.AlwaysOnTopInFullscreen, IsEnabled = _album.AlwaysOnTop, StaysOpenOnClick = true
+        };
+        enable.Click += (_, _) =>
+        {
+            _album.AlwaysOnTop = fullscreen.IsEnabled = enable.IsChecked;
+            _app.UpdateTopmostWindows();
+            _app.SaveSoon();
+        };
+        fullscreen.Click += (_, _) =>
+        {
+            _album.AlwaysOnTopInFullscreen = fullscreen.IsChecked;
+            _app.UpdateTopmostWindows();
+            _app.SaveSoon();
+        };
+        menu.Items.Add(enable);
+        menu.Items.Add(fullscreen);
+        return menu;
+    }
+
+    internal bool WantsTopmost => _album.AlwaysOnTop;
+
+    internal void ApplyTopmostPolicy(ForegroundCoverage? foreground)
+    {
+        if (_hwnd == 0 || _closed)
+            return;
+
+        var fullscreen = WantsTopmost && foreground is { } active && WindowPlacement.CoversWindowDisplay(_hwnd, active.ClientBounds)
+            ? active.Window : 0;
+        var shouldYield = fullscreen != 0 && !_album.AlwaysOnTopInFullscreen;
+        var topmost = WantsTopmost && !shouldYield;
+        if (Topmost != topmost)
+            Topmost = topmost;
+
+        if (shouldYield && !_yieldingToFullscreen)
+            WindowPlacement.SetZOrderWithoutActivating(_hwnd, topmost: false);
+        else if (topmost && fullscreen != 0 && _pinnedOverFullscreen != fullscreen)
+            WindowPlacement.SetZOrderWithoutActivating(_hwnd, topmost: true);
+
+        _yieldingToFullscreen = shouldYield;
+        _pinnedOverFullscreen = topmost ? fullscreen : 0;
     }
 
     private async void ChooseAlbumFolder()

@@ -27,6 +27,9 @@
   <data name="ResetView" xml:space="preserve"><value>Reset view</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>Quit and keep open albums</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
+  <data name="TopmostMenu" xml:space="preserve"><value>Always on top</value></data>
+  <data name="TopmostEnabled" xml:space="preserve"><value>Keep widget on top</value></data>
+  <data name="TopmostDuringFullscreen" xml:space="preserve"><value>Stay on top of full-screen apps</value></data>
   <data name="FolderLabel" xml:space="preserve"><value>Image folder</value></data>
   <data name="SelectFolder" xml:space="preserve"><value>Select an image folder</value></data>
   <data name="SelectShort" xml:space="preserve"><value>Choose…</value></data>

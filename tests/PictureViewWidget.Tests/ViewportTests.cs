@@ -170,6 +170,17 @@ public sealed class ViewportTests
         Assert.Equal("40%", UiText.ScalePercent(view.Scale));
     }
 
+    [Fact]
+    public void FullscreenCoverageUsesPhysicalMonitorBoundsRatherThanWorkArea()
+    {
+        var monitor = new Rect(-1920, 0, 1920, 1080);
+        Assert.True(WindowPlacement.CoversScreen(monitor, monitor));
+        Assert.True(WindowPlacement.CoversScreen(new Rect(-1919, 1, 1918, 1078), monitor));
+        Assert.False(WindowPlacement.CoversScreen(new Rect(-1920, 0, 1920, 1040), monitor));
+        Assert.False(WindowPlacement.CoversScreen(new Rect(0, 0, 1920, 1080), monitor));
+        Assert.False(WindowPlacement.CoversScreen(Rect.Empty, monitor));
+    }
+
     private static Viewport Create()
     {
         var view = new Viewport();

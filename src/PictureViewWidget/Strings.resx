@@ -27,6 +27,9 @@
   <data name="ResetView" xml:space="preserve"><value>重置取景</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>退出应用并保留打开的相册</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>界面语言</value></data>
+  <data name="TopmostMenu" xml:space="preserve"><value>始终置顶</value></data>
+  <data name="TopmostEnabled" xml:space="preserve"><value>启用置顶</value></data>
+  <data name="TopmostDuringFullscreen" xml:space="preserve"><value>全屏应用上仍置顶</value></data>
   <data name="FolderLabel" xml:space="preserve"><value>图片文件夹</value></data>
   <data name="SelectFolder" xml:space="preserve"><value>选择图片文件夹</value></data>
   <data name="SelectShort" xml:space="preserve"><value>选择…</value></data>

@@ -122,6 +122,7 @@ public sealed class WidgetUiTests
         app.SetLanguage(UiText.DefaultLanguage);
         Assert.Equal("右键选择文件夹", placeholder.EmptyHint.Text);
         Assert.Equal("01.webp", Picture(viewer));
+        await CheckTopmostSettings(viewer, placeholder, store, albumId);
         Wheel(placeholder.ImageCanvas, 120);
         Assert.Equal(Visibility.Hidden, placeholder.EmptyPromptContent.Visibility);
         await WaitUntil(() => placeholder.EmptyPromptContent.Visibility == Visibility.Visible && placeholder.ZoomBadge.Opacity == 0);
@@ -226,6 +227,52 @@ public sealed class WidgetUiTests
         Assert.True(placeholder.IsVisible);
         await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
         Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
+    }
+
+    private static async Task CheckTopmostSettings(WidgetWindow widget, WidgetWindow other, LibraryStore store, Guid albumId)
+    {
+        var menu = widget.CreateTopmostMenu();
+        Assert.Equal("始终置顶", menu.Header);
+        var items = menu.Items.Cast<MenuItem>().ToArray();
+        Assert.Equal(2, items.Length);
+        var enable = items[0];
+        var fullscreen = items[1];
+        Assert.False(enable.IsChecked);
+        Assert.False(fullscreen.IsEnabled);
+        Assert.False(widget.Topmost);
+
+        enable.IsChecked = true;
+        enable.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var wasActive = widget.IsActive;
+        widget.ApplyTopmostPolicy(null);
+        Assert.True(widget.Topmost);
+        Assert.True(fullscreen.IsEnabled);
+        Assert.False(other.Topmost);
+
+        var coverage = new ForegroundCoverage(1, new Rect(-50000, -50000, 100000, 100000));
+        widget.ApplyTopmostPolicy(coverage);
+        Assert.False(widget.Topmost);
+
+        fullscreen.IsChecked = true;
+        fullscreen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        widget.ApplyTopmostPolicy(coverage);
+        Assert.True(widget.Topmost);
+        Assert.Equal(wasActive, widget.IsActive);
+        Assert.False(other.Topmost);
+        await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId) is
+            { AlwaysOnTop: true, AlwaysOnTopInFullscreen: true });
+
+        fullscreen.IsChecked = false;
+        fullscreen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        widget.ApplyTopmostPolicy(coverage);
+        Assert.False(widget.Topmost);
+        widget.ApplyTopmostPolicy(null);
+        Assert.True(widget.Topmost);
+
+        enable.IsChecked = false;
+        enable.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.False(widget.Topmost);
+        Assert.False(fullscreen.IsEnabled);
     }
 
     private static async Task CheckFileTable(AlbumSettingsWindow settings, AlbumState album)

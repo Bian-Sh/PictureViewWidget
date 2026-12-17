@@ -20,6 +20,8 @@ internal sealed class AlbumState
     public HashSet<string> Excluded { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, ViewState> Views { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool IsOpen { get; set; } = true;
+    public bool AlwaysOnTop { get; set; }
+    public bool AlwaysOnTopInFullscreen { get; set; }
     public double Width { get; set; } = 480;
     public ScreenAnchor? Anchor { get; set; }
     public string? CurrentFile { get; set; }

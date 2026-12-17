@@ -59,7 +59,7 @@ public sealed class AlbumTests
         using var workspace = new TempFolder();
         var store = new LibraryStore(workspace.Path);
         var first = new AlbumState { Folder = workspace.Path, Recursive = true, Width = 540, Seconds = 13,
-            Anchor = new ScreenAnchor(-960, 325), CurrentFile = "A.webp" };
+            Anchor = new ScreenAnchor(-960, 325), CurrentFile = "A.webp", AlwaysOnTop = true, AlwaysOnTopInFullscreen = true };
         var second = new AlbumState { Folder = workspace.Path, Play = false, IsOpen = false };
         var view = new ViewState(3.2, .45, .61);
         first.SaveView("A.webp", view);
@@ -75,7 +75,11 @@ public sealed class AlbumTests
         Assert.Equal(13, persisted.Albums[0].Seconds);
         Assert.True(persisted.Albums[0].Recursive);
         Assert.True(persisted.Albums[0].IsOpen);
+        Assert.True(persisted.Albums[0].AlwaysOnTop);
+        Assert.True(persisted.Albums[0].AlwaysOnTopInFullscreen);
         Assert.False(persisted.Albums[1].IsOpen);
+        Assert.False(persisted.Albums[1].AlwaysOnTop);
+        Assert.False(persisted.Albums[1].AlwaysOnTopInFullscreen);
         Assert.False(persisted.Albums[1].Play);
         Assert.Empty(persisted.Albums[0].Excluded);
         Assert.Contains("a.WEBP", persisted.Albums[1].Excluded, StringComparer.OrdinalIgnoreCase);
