@@ -21,6 +21,8 @@ public partial class AlbumSettingsWindow : Window
     private ObservableCollection<FilePreview> _rows = [];
     private HashSet<string> _excluded;
     private CancellationTokenSource? _scan;
+    private CancellationTokenSource? _thumbnailPeekLoad;
+    private ToolTip? _thumbnailPeek;
     private string? _directory;
     private bool _startupBefore, _ready, _closed;
     private (FilePreview Item, Point Origin, FilePreview[] Selection)? _rowClick;
@@ -58,6 +60,7 @@ public partial class AlbumSettingsWindow : Window
         {
             _closed = true;
             _scan?.Cancel();
+            CloseThumbnailPeek();
         };
     }
 
@@ -98,20 +101,31 @@ public partial class AlbumSettingsWindow : Window
         DeleteFiles.IsEnabled = count > 0;
     }
 
-    private void OnSelectAllFiles(object sender, RoutedEventArgs e) => Files.SelectAll();
+    private void OnSelectAllFiles(object sender, RoutedEventArgs e)
+    {
+        Files.SelectAll();
+        ReturnFocusToFiles();
+    }
 
     private void OnInvertSelection(object sender, RoutedEventArgs e)
     {
         var selected = Files.SelectedItems.OfType<FilePreview>().ToArray();
         if (selected.Length == Files.Items.Count)
-        {
             Files.UnselectAll();
-            return;
+        else
+        {
+            Files.SelectAll();
+            foreach (var row in selected)
+                Files.SelectedItems.Remove(row);
         }
 
-        Files.SelectAll();
-        foreach (var row in selected)
-            Files.SelectedItems.Remove(row);
+        ReturnFocusToFiles();
+    }
+
+    private void ReturnFocusToFiles()
+    {
+        FocusManager.SetFocusedElement(this, Files);
+        Files.Focus();
     }
 
     private void OnFilesMouseDown(object sender, MouseButtonEventArgs e)
@@ -208,6 +222,7 @@ public partial class AlbumSettingsWindow : Window
         if (selected.Length == 0 || directory is null)
             return;
 
+        CloseThumbnailPeek();
         var names = ListNames(selected.Select(row => row.Name).ToArray());
         if (MessageBox.Show(this, _app.Text("RecycleConfirm", selected.Length) + "\n\n" + names, _app.Text("DeleteFiles"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -249,6 +264,7 @@ public partial class AlbumSettingsWindow : Window
 
     private async Task RefreshFiles()
     {
+        CloseThumbnailPeek();
         _scan?.Cancel();
         using var request = new CancellationTokenSource();
         _scan = request;
@@ -305,6 +321,63 @@ public partial class AlbumSettingsWindow : Window
         row.CanLoad = false;
         await row.Load();
     }
+
+    private async void OnThumbnailPeekOpened(object sender, RoutedEventArgs e)
+    {
+        var popup = (ToolTip)sender;
+        if (_closed || popup.PlacementTarget is not FrameworkElement { DataContext: FilePreview { Thumbnail: not null } row } target)
+        {
+            popup.IsOpen = false;
+            return;
+        }
+
+        CloseThumbnailPeek();
+        _thumbnailPeek = popup;
+        using var request = new CancellationTokenSource();
+        _thumbnailPeekLoad = request;
+        popup.Content = new ThumbnailPeek(row.Name, null, _app.Text("LoadingPreview"));
+        try
+        {
+            var photo = await Task.Run(() => AlbumImages.Read(row.FullPath, 540, request.Token), request.Token);
+            if (!request.IsCancellationRequested && popup.IsOpen && ReferenceEquals(target.DataContext, row))
+                popup.Content = new ThumbnailPeek(row.Name, photo?.Bitmap, photo is null ? _app.Text("CannotOpen") : "");
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_thumbnailPeekLoad, request))
+                _thumbnailPeekLoad = null;
+        }
+    }
+
+    private void OnThumbnailTargetChanged(object sender, DependencyPropertyChangedEventArgs e) => ClosePeekForTarget(sender);
+    private void OnThumbnailTargetUnloaded(object sender, RoutedEventArgs e) => ClosePeekForTarget(sender);
+
+    private void ClosePeekForTarget(object target)
+    {
+        if (ReferenceEquals(_thumbnailPeek?.PlacementTarget, target))
+            CloseThumbnailPeek();
+    }
+
+    private void OnThumbnailPeekClosed(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(_thumbnailPeek, sender))
+            CloseThumbnailPeek();
+    }
+
+    private void CloseThumbnailPeek()
+    {
+        _thumbnailPeekLoad?.Cancel();
+        _thumbnailPeekLoad = null;
+        if (_thumbnailPeek is not { } popup)
+            return;
+
+        _thumbnailPeek = null;
+        popup.IsOpen = false;
+        popup.Content = null;
+    }
+
+    private sealed record ThumbnailPeek(string Name, BitmapSource? Bitmap, string Status);
 
     private void OnSave(object sender, RoutedEventArgs e)
     {

@@ -48,6 +48,7 @@
   <data name="RecycleFailed" xml:space="preserve"><value>未能確認下列檔案已移至資源回收筒。磁碟不支援回收時，不會改為永久刪除：</value></data>
   <data name="MoreFiles" xml:space="preserve"><value>另有 {0} 項</value></data>
   <data name="Exclude" xml:space="preserve"><value>排除</value></data>
+  <data name="ExclusionShortcutTip" xml:space="preserve"><value>選取列後按空白鍵，切換排除勾選。</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>自動播放幻燈片</value></data>
   <data name="Interval" xml:space="preserve"><value>間隔</value></data>
@@ -64,6 +65,7 @@
   <data name="InvalidInterval" xml:space="preserve"><value>播放間隔必須介於 1 至 3600 秒。</value></data>
   <data name="StartupWriteFailed" xml:space="preserve"><value>無法修改啟動項目：{0}</value></data>
   <data name="CannotOpen" xml:space="preserve"><value>無法開啟</value></data>
+  <data name="LoadingPreview" xml:space="preserve"><value>正在載入預覽…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>無法儲存相簿設定。</value></data>
   <data name="NoExePath" xml:space="preserve"><value>找不到應用程式路徑。</value></data>
 </root>

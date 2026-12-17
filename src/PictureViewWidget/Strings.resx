@@ -48,6 +48,7 @@
   <data name="RecycleFailed" xml:space="preserve"><value>未能确认以下文件已移入回收站。若磁盘不支持回收，不会改为永久删除：</value></data>
   <data name="MoreFiles" xml:space="preserve"><value>另有 {0} 项</value></data>
   <data name="Exclude" xml:space="preserve"><value>排除</value></data>
+  <data name="ExclusionShortcutTip" xml:space="preserve"><value>选中行后按空格，切换排除勾选。</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>排除 {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>自动轮播</value></data>
   <data name="Interval" xml:space="preserve"><value>间隔</value></data>
@@ -64,6 +65,7 @@
   <data name="InvalidInterval" xml:space="preserve"><value>轮播间隔须为 1 至 3600 秒。</value></data>
   <data name="StartupWriteFailed" xml:space="preserve"><value>无法修改启动项：{0}</value></data>
   <data name="CannotOpen" xml:space="preserve"><value>无法打开</value></data>
+  <data name="LoadingPreview" xml:space="preserve"><value>正在加载预览…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>无法保存相册配置。</value></data>
   <data name="NoExePath" xml:space="preserve"><value>无法确定应用路径。</value></data>
 </root>

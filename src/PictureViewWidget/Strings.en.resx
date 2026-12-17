@@ -48,6 +48,7 @@
   <data name="RecycleFailed" xml:space="preserve"><value>Could not confirm that these files were recycled. Files are not permanently deleted if recycling is unavailable:</value></data>
   <data name="MoreFiles" xml:space="preserve"><value>and {0} more</value></data>
   <data name="Exclude" xml:space="preserve"><value>Exclude</value></data>
+  <data name="ExclusionShortcutTip" xml:space="preserve"><value>Press Space to toggle exclusion for the selected rows.</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>Exclude {0}</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>Autoplay slideshow</value></data>
   <data name="Interval" xml:space="preserve"><value>Interval</value></data>
@@ -64,6 +65,7 @@
   <data name="InvalidInterval" xml:space="preserve"><value>Enter an interval from 1 to 3600 seconds.</value></data>
   <data name="StartupWriteFailed" xml:space="preserve"><value>Could not change the startup setting: {0}</value></data>
   <data name="CannotOpen" xml:space="preserve"><value>Can't open</value></data>
+  <data name="LoadingPreview" xml:space="preserve"><value>Loading preview…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Could not save the album settings.</value></data>
   <data name="NoExePath" xml:space="preserve"><value>Could not find the application path.</value></data>
 </root>

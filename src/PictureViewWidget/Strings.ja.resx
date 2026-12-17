@@ -48,6 +48,7 @@
   <data name="RecycleFailed" xml:space="preserve"><value>次のファイルをごみ箱に移動できませんでした。ごみ箱を使用できない場合は完全には削除しません：</value></data>
   <data name="MoreFiles" xml:space="preserve"><value>ほか {0} 件</value></data>
   <data name="Exclude" xml:space="preserve"><value>除外</value></data>
+  <data name="ExclusionShortcutTip" xml:space="preserve"><value>行を選択してスペースキーを押すと、除外が切り替わります。</value></data>
   <data name="ExcludeFile" xml:space="preserve"><value>{0} を除外</value></data>
   <data name="AutoPlay" xml:space="preserve"><value>スライドショーの自動再生</value></data>
   <data name="Interval" xml:space="preserve"><value>間隔</value></data>
@@ -64,6 +65,7 @@
   <data name="InvalidInterval" xml:space="preserve"><value>間隔は 1～3600 秒で指定してください。</value></data>
   <data name="StartupWriteFailed" xml:space="preserve"><value>起動設定を変更できませんでした：{0}</value></data>
   <data name="CannotOpen" xml:space="preserve"><value>開けません</value></data>
+  <data name="LoadingPreview" xml:space="preserve"><value>プレビューを読み込み中…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>アルバム設定を保存できませんでした。</value></data>
   <data name="NoExePath" xml:space="preserve"><value>アプリのパスが見つかりませんでした。</value></data>
 </root>

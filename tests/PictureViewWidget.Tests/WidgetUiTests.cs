@@ -235,6 +235,7 @@ public sealed class WidgetUiTests
         Assert.Equal("Album settings", settings.Title);
         Assert.Equal("Files: 3", settings.FileCount.Text);
         Assert.Equal("Include subfolders", settings.Recursive.Content);
+        Assert.Contains("Space", Assert.IsType<string>(settings.ExclusionShortcutHelp.ToolTip), StringComparison.Ordinal);
         Assert.False(settings.Startup.IsEnabled);
         Assert.False(settings.RevealFile.IsEnabled);
         Assert.False(settings.DeleteFiles.IsEnabled);
@@ -251,16 +252,31 @@ public sealed class WidgetUiTests
         var boxes = rows.Select(row => Assert.IsType<CheckBox>(FindVisual<CheckBox>(row))).ToArray();
         Assert.Equal(ClickMode.Press, Assert.IsType<DataGridRowHeader>(FindVisual<DataGridRowHeader>(rows[0])).ClickMode);
         Assert.Contains("%", (string)rows[0].Item.GetType().GetProperty("CropLabel")!.GetValue(rows[0].Item)!);
+        await CheckThumbnailPeek(rows[0], rows[1]);
 
+        FocusManager.SetFocusedElement(settings, settings.SelectAllFiles);
         settings.SelectAllFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(3, files.SelectedItems.Count);
+        PressSpaceInTable(settings);
+        Assert.All(boxes, box => Assert.True(box.IsChecked));
+        PressSpaceInTable(settings);
+        Assert.All(boxes, box => Assert.False(box.IsChecked));
+
+        FocusManager.SetFocusedElement(settings, settings.InvertSelection);
         settings.InvertSelection.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Empty(files.SelectedItems);
         files.SelectedItems.Add(items[0]);
+        FocusManager.SetFocusedElement(settings, settings.InvertSelection);
         settings.InvertSelection.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(2, files.SelectedItems.Count);
         Assert.Contains(items[1], files.SelectedItems.Cast<object>());
         Assert.Contains(items[2], files.SelectedItems.Cast<object>());
+        PressSpaceInTable(settings);
+        Assert.False(boxes[0].IsChecked);
+        Assert.True(boxes[1].IsChecked);
+        Assert.True(boxes[2].IsChecked);
+        PressSpaceInTable(settings);
+        Assert.All(boxes, box => Assert.False(box.IsChecked));
         files.UnselectAll();
 
         boxes[0].SetCurrentValue(ToggleButton.IsCheckedProperty, true);
@@ -270,18 +286,12 @@ public sealed class WidgetUiTests
         Assert.False(settings.RevealFile.IsEnabled);
         Assert.Equal("2 selected", settings.SelectionCount.Text);
 
-        var source = PresentationSource.FromVisual(settings);
-        Assert.NotNull(source);
-        var key = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-        { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-        files.RaiseEvent(key);
-        Assert.True(key.Handled);
+        PressSpaceInTable(settings);
         Assert.False(boxes[0].IsChecked);
         Assert.False(boxes[1].IsChecked);
         Assert.True(boxes[2].IsChecked);
 
-        files.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
-        { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        PressSpaceInTable(settings);
         Assert.True(boxes[0].IsChecked);
         Assert.False(boxes[1].IsChecked);
         Assert.False(boxes[2].IsChecked);
@@ -325,6 +335,47 @@ public sealed class WidgetUiTests
         await settings.Dispatcher.InvokeAsync(settings.UpdateLayout, DispatcherPriority.Loaded);
         Capture((FrameworkElement)settings.Content, "06-offline-settings.png", settings.Background);
         settings.SaveSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    private static void PressSpaceInTable(AlbumSettingsWindow settings)
+    {
+        var focused = Assert.IsAssignableFrom<UIElement>(FocusManager.GetFocusedElement(settings));
+        Assert.True(ReferenceEquals(focused, settings.Files) || settings.Files.IsAncestorOf(focused));
+        var source = PresentationSource.FromVisual(settings);
+        Assert.NotNull(source);
+        var key = new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Space)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        focused.RaiseEvent(key);
+        Assert.True(key.Handled);
+    }
+
+    private static async Task CheckThumbnailPeek(DataGridRow first, DataGridRow second)
+    {
+        var firstTarget = Assert.IsType<Border>(FindVisual<Border>(first, border => border.ToolTip is ToolTip));
+        var secondTarget = Assert.IsType<Border>(FindVisual<Border>(second, border => border.ToolTip is ToolTip));
+        await WaitUntil(() => ToolTipService.GetIsEnabled(firstTarget) && ToolTipService.GetIsEnabled(secondTarget));
+        var firstPopup = Assert.IsType<ToolTip>(firstTarget.ToolTip);
+        var secondPopup = Assert.IsType<ToolTip>(secondTarget.ToolTip);
+        firstPopup.PlacementTarget = firstTarget;
+        secondPopup.PlacementTarget = secondTarget;
+        try
+        {
+            firstPopup.IsOpen = true;
+            await WaitUntil(() => FindVisual<Image>(firstPopup)?.Source is BitmapSource { PixelWidth: 540, PixelHeight: 360 });
+            Assert.NotNull(FindVisual<TextBlock>(firstPopup, text => text.Text == "01.webp"));
+            Capture(firstPopup, "07-thumbnail-hover.png", firstPopup.Background);
+
+            secondPopup.IsOpen = true;
+            await WaitUntil(() => FindVisual<Image>(secondPopup)?.Source is BitmapSource { PixelWidth: 360, PixelHeight: 540 });
+            Assert.NotNull(FindVisual<TextBlock>(secondPopup, text => text.Text == "02.png"));
+            Assert.False(firstPopup.IsOpen);
+            Assert.Null(firstPopup.Content);
+        }
+        finally
+        {
+            firstPopup.IsOpen = false;
+            secondPopup.IsOpen = false;
+        }
     }
 
     private static async Task SortFiles(DataGrid files, string property, ListSortDirection direction)
