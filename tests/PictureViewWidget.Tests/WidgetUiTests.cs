@@ -195,6 +195,8 @@ public sealed class WidgetUiTests
         await CheckMinimap(viewer);
         await WaitUntil(() => viewer.Minimap.Visibility == Visibility.Collapsed);
 
+        Hover(viewer, true);
+        HoverGrip(viewer);
         viewer.Surface.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
         { RoutedEvent = Mouse.MouseLeaveEvent });
         Assert.False(viewer.Navigation.IsHitTestVisible);
@@ -235,7 +237,9 @@ public sealed class WidgetUiTests
         await Task.Delay(800);
         Assert.Equal("01.webp", Picture(viewer));
         await WaitUntil(() => Picture(viewer) == "02.png");
-        AssertAnchor(anchor, viewer);
+        var (workArea, dpi) = WindowPlacement.WorkArea(anchor);
+        var fittedPortrait = WindowPlacement.Fit(new Size(480, 720), enlarged.Width / dpi, anchor, workArea, dpi);
+        AssertAnchor(WindowPlacement.Anchor(fittedPortrait, dpi), viewer);
         Assert.Equal(enlarged.Width, Bounds(viewer).Width);
         Assert.Equal("默认色卡", Picture(placeholder));
 
@@ -245,6 +249,7 @@ public sealed class WidgetUiTests
         viewer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, Key.Left)
         { RoutedEvent = Keyboard.PreviewKeyDownEvent });
         await WaitUntil(() => Picture(viewer) == "01.webp");
+        AssertAnchor(anchor, viewer);
         Assert.True(CanvasWidth(viewer) > viewer.Surface.ActualWidth);
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
 

@@ -101,7 +101,7 @@ $output = "outputs/${stamp}-${tag}"
 ./installer/release-package.ps1 -Tag $tag -Directory $output -VerifyOnly
 ```
 
-`-VerifyOnly` 也适用于已下载的附件；将 MSI 和 `SHA256SUMS.txt` 放在同一目录即可。脚本按 Tag 读回 MSI 版本，核对平台、关键文件和 SHA-256。未发布过的 `vX.Y.Z` 稳定 Tag 推送到 GitHub 后，[发布工作流](.github/workflows/release.yml)会检出 Tag 指定的提交，运行测试，再构建和发布 MSI 与校验清单。普通分支推送不会发版；用带附注 Tag 的正文填写中文发布说明。
+`-VerifyOnly` 也适用于已下载的附件；将 MSI 和 `SHA256SUMS.txt` 放在同一目录即可。脚本按 Tag 读回 MSI 版本，核对平台、关键文件和 SHA-256。未发布过的 `vX.Y.Z` 稳定 Tag 推送到 GitHub 后，[发布工作流](.github/workflows/release.yml)会检出 Tag 指定的提交，运行测试，再构建和发布 MSI 与校验清单。普通分支推送不会发版；用带附注 Tag 的正文填写中文发布说明。也可在 Actions 手动启动工作流，只构建 `0.0.0` 验证包，不创建 Release。
 
 ## 图片鸣谢
 
