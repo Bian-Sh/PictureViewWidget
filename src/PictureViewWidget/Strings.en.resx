@@ -8,6 +8,7 @@
   <data name="EmptyAlbum" xml:space="preserve"><value>No album</value></data>
   <data name="EmptyImage" xml:space="preserve"><value>Default color chart</value></data>
   <data name="EmptyPrompt" xml:space="preserve"><value>Right-click to select a folder</value></data>
+  <data name="LoadingAlbum" xml:space="preserve"><value>Loading data…</value></data>
   <data name="Previous" xml:space="preserve"><value>Previous image</value></data>
   <data name="Next" xml:space="preserve"><value>Next image</value></data>
   <data name="Minimap" xml:space="preserve"><value>Image minimap</value></data>

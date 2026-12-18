@@ -99,6 +99,8 @@ public partial class WidgetWindow : Window
         RefreshControls();
         try
         {
+            // 先绘制加载提示，再启动后台扫描。
+            await Dispatcher.Yield(DispatcherPriority.Background);
             var catalog = await Task.Run(() => AlbumImages.Scan(folder, recursive, request.Token), request.Token);
             request.Token.ThrowIfCancellationRequested();
             _files = AlbumImages.Browsable(catalog, _album.Excluded);
@@ -201,9 +203,14 @@ public partial class WidgetWindow : Window
         AutomationProperties.SetName(CanvasImage, _displayedFile ?? _app.Text("EmptyImage"));
     }
 
-    private void UpdateEmptyPrompt() => EmptyPrompt.Visibility =
-        _displayedFile is null && (_load is null || !_album.HasSource)
-            ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdateEmptyPrompt()
+    {
+        var empty = _displayedFile is null;
+        var loading = empty && _album.HasSource && (!_startupReady || _load is not null);
+        EmptyPrompt.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        EmptyIcon.Visibility = EmptyHint.Visibility = loading ? Visibility.Collapsed : Visibility.Visible;
+        LoadingHint.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void Reflow()
     {

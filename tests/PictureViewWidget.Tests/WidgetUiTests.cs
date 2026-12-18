@@ -59,6 +59,17 @@ public sealed class WidgetUiTests
                 {
                     try
                     {
+                        var restoring = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
+                        Assert.True(restoring.LoadingHint.IsVisible);
+                        Assert.False(restoring.EmptyHint.IsVisible);
+                        Assert.False(restoring.LoadingHint.IsHitTestVisible);
+                        app.SetLanguage("en");
+                        Assert.Equal("Loading data…", restoring.LoadingHint.Text);
+                        app.SetLanguage(UiText.DefaultLanguage);
+                        Assert.Equal("数据加载中…", restoring.LoadingHint.Text);
+                        restoring.UpdateLayout();
+                        Capture(restoring.WidgetRoot, "album-loading.png");
+
                         app.NewAlbum(activate: false);
                         var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
                         GetClosingMenuItems(draft);
@@ -78,7 +89,7 @@ public sealed class WidgetUiTests
                         failure = error;
                         app.ExitKeepingAlbums();
                     }
-                }, DispatcherPriority.ApplicationIdle);
+                }, DispatcherPriority.Loaded);
                 app.Run();
                 exitDeadline.Stop();
                 if (failure is null)
@@ -112,17 +123,22 @@ public sealed class WidgetUiTests
         var widgets = app.Windows.OfType<WidgetWindow>().ToArray();
         Assert.Equal(3, widgets.Length);
         var viewer = Assert.Single(widgets, window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
+        var empty = Assert.Single(widgets, window => window.Title.EndsWith(" · other", StringComparison.Ordinal));
         var placeholder = Assert.Single(widgets, window => window.Title.Contains("未设置相册"));
         Assert.Equal(WindowStyle.None, viewer.WindowStyle);
         Assert.Equal("默认色卡", Picture(placeholder));
         Assert.Equal("右键选择文件夹", placeholder.EmptyHint.Text);
         Assert.Equal(Visibility.Visible, placeholder.EmptyPrompt.Visibility);
         Assert.False(placeholder.EmptyPrompt.IsHitTestVisible);
+        Assert.False(placeholder.LoadingHint.IsVisible);
         Assert.False(viewer.Footer.IsHitTestVisible);
 
         Hover(viewer, true);
         await WaitUntil(() => Picture(viewer) == "01.webp");
         Assert.Equal(Visibility.Collapsed, viewer.EmptyPrompt.Visibility);
+        Assert.False(viewer.LoadingHint.IsVisible);
+        await WaitUntil(() => empty.EmptyHint.IsVisible);
+        Assert.False(empty.LoadingHint.IsVisible);
         foreach (var (language, _) in UiText.Languages)
         {
             app.SetLanguage(language);

@@ -8,6 +8,7 @@
   <data name="EmptyAlbum" xml:space="preserve"><value>未設定相簿</value></data>
   <data name="EmptyImage" xml:space="preserve"><value>預設色卡</value></data>
   <data name="EmptyPrompt" xml:space="preserve"><value>按右鍵選擇資料夾</value></data>
+  <data name="LoadingAlbum" xml:space="preserve"><value>資料載入中…</value></data>
   <data name="Previous" xml:space="preserve"><value>上一張</value></data>
   <data name="Next" xml:space="preserve"><value>下一張</value></data>
   <data name="Minimap" xml:space="preserve"><value>取景小地圖</value></data>

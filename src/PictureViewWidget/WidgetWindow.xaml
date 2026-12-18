@@ -52,7 +52,7 @@
         <Grid x:Name="EmptyPrompt" Background="#62000000" IsHitTestVisible="False">
             <StackPanel x:Name="EmptyPromptContent" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="14,0">
                 <StackPanel.Effect><DropShadowEffect Color="Black" BlurRadius="6" ShadowDepth="1" Opacity="0.9" /></StackPanel.Effect>
-                <Viewbox Width="35" Height="35" HorizontalAlignment="Center">
+                <Viewbox x:Name="EmptyIcon" Width="35" Height="35" HorizontalAlignment="Center">
                     <Canvas Width="24" Height="24">
                         <Path Stroke="#FFF4F4F4" StrokeThickness="1.6" StrokeLineJoin="Round"
                               Data="M 4,7 H 7 L 9,4 H 15 L 17,7 H 20 A 2,2 0 0 1 22,9 V 18 A 2,2 0 0 1 20,20 H 4 A 2,2 0 0 1 2,18 V 9 A 2,2 0 0 1 4,7 Z M 16,13 A 4,4 0 1 1 8,13 A 4,4 0 1 1 16,13 Z" />
@@ -60,6 +60,8 @@
                 </Viewbox>
                 <TextBlock x:Name="EmptyHint" Text="{DynamicResource EmptyPrompt}" Foreground="#FFF8F8F8"
                            Margin="0,5,0,0" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+                <TextBlock x:Name="LoadingHint" Text="{DynamicResource LoadingAlbum}" Foreground="#FFF8F8F8" Visibility="Collapsed"
+                           FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
         </Grid>
 

@@ -8,6 +8,7 @@
   <data name="EmptyAlbum" xml:space="preserve"><value>アルバム未設定</value></data>
   <data name="EmptyImage" xml:space="preserve"><value>既定のカラーチャート</value></data>
   <data name="EmptyPrompt" xml:space="preserve"><value>右クリックでフォルダーを選択</value></data>
+  <data name="LoadingAlbum" xml:space="preserve"><value>データを読み込み中…</value></data>
   <data name="Previous" xml:space="preserve"><value>前の画像</value></data>
   <data name="Next" xml:space="preserve"><value>次の画像</value></data>
   <data name="Minimap" xml:space="preserve"><value>画像のミニマップ</value></data>
