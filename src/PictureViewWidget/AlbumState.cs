@@ -26,6 +26,8 @@ internal sealed class AlbumState
     public ScreenAnchor? Anchor { get; set; }
     public string? CurrentFile { get; set; }
 
+    internal bool HasSource => !string.IsNullOrWhiteSpace(Folder);
+
     public string DisplayName(string emptyName) => string.IsNullOrEmpty(Folder) ? emptyName :
         Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
 
@@ -61,7 +63,7 @@ internal sealed class LibraryStore(string directory)
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private string FilePath => Path.Combine(directory, "albums.json");
 
-    public LibraryState Load() => Read(FilePath) ?? Read(FilePath + ".bak") ?? new LibraryState();
+    public LibraryState Load() => ConfiguredOnly(Read(FilePath) ?? Read(FilePath + ".bak") ?? new LibraryState());
 
     public void Save(LibraryState state)
     {
@@ -69,7 +71,7 @@ internal sealed class LibraryStore(string directory)
         var temporary = FilePath + ".tmp";
         using (var file = File.Create(temporary))
         {
-            JsonSerializer.Serialize(file, state, Json);
+            JsonSerializer.Serialize(file, ConfiguredOnly(state), Json);
             file.Flush(flushToDisk: true);
         }
         if (File.Exists(FilePath) && Read(FilePath) is not null)
@@ -78,6 +80,17 @@ internal sealed class LibraryStore(string directory)
             File.Move(FilePath + ".bak.tmp", FilePath + ".bak", overwrite: true);
         }
         File.Move(temporary, FilePath, overwrite: true);
+    }
+
+    private static LibraryState ConfiguredOnly(LibraryState state)
+    {
+        var albums = state.Albums.Where(album => album.HasSource).ToList();
+        return new LibraryState
+        {
+            Albums = albums,
+            LastAlbum = albums.Any(album => album.Id == state.LastAlbum) ? state.LastAlbum : null,
+            Language = state.Language
+        };
     }
 
     private static LibraryState? Read(string path)

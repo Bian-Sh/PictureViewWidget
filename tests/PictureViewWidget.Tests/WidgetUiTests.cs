@@ -30,7 +30,12 @@ public sealed class WidgetUiTests
 
         var profile = Path.Combine(directory, "profile");
         var album = new AlbumState { Folder = folder, Seconds = 2 };
-        var other = new AlbumState { Play = false, Anchor = new ScreenAnchor(300, 450) };
+        var other = new AlbumState
+        {
+            Folder = Directory.CreateDirectory(Path.Combine(directory, "other")).FullName,
+            Play = false,
+            Anchor = new ScreenAnchor(300, 450)
+        };
         var store = new LibraryStore(profile);
         store.Save(new LibraryState { Albums = [album, other], LastAlbum = album.Id });
 
@@ -54,12 +59,13 @@ public sealed class WidgetUiTests
                 {
                     try
                     {
+                        app.NewAlbum(activate: false);
                         var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
                         GetClosingMenuItems(draft);
                         await ExerciseWindows(app, store, album.Id);
-                        app.OpenAlbum(app.Albums.Single(item => item.Id == album.Id), activate: false);
+                        app.OpenAlbum(app.SavedAlbums.Single(item => item.Id == album.Id), activate: false);
                         exiting = app.Windows.OfType<WidgetWindow>().ToArray();
-                        Assert.Equal(2, exiting.Length);
+                        Assert.Equal(3, exiting.Length);
                         var (_, exit) = GetClosingMenuItems(exiting[0]);
                         await AnswerExit(exiting[0], exit, prompt => prompt.CancelButton);
                         Assert.False(app.IsExiting);
@@ -78,10 +84,10 @@ public sealed class WidgetUiTests
                 if (failure is null)
                 {
                     Assert.True(app.IsExiting);
-                    Assert.Equal(2, exiting.Length);
+                    Assert.Equal(3, exiting.Length);
                     Assert.All(exiting, window => Assert.False(window.IsVisible));
                     var saved = store.Load().Albums;
-                    Assert.Equal(2, saved.Count);
+                    Assert.Equal(new[] { album.Id, other.Id }, saved.Select(item => item.Id));
                     Assert.All(saved, item => Assert.True(item.IsOpen));
                 }
             }
@@ -104,8 +110,8 @@ public sealed class WidgetUiTests
     private static async Task ExerciseWindows(App app, LibraryStore store, Guid albumId)
     {
         var widgets = app.Windows.OfType<WidgetWindow>().ToArray();
-        Assert.Equal(2, widgets.Length);
-        var viewer = Assert.Single(widgets, window => !window.Title.Contains("未设置相册"));
+        Assert.Equal(3, widgets.Length);
+        var viewer = Assert.Single(widgets, window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
         var placeholder = Assert.Single(widgets, window => window.Title.Contains("未设置相册"));
         Assert.Equal(WindowStyle.None, viewer.WindowStyle);
         Assert.Equal("默认色卡", Picture(placeholder));
@@ -217,7 +223,7 @@ public sealed class WidgetUiTests
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
 
         app.SetLanguage("en");
-        var album = app.Albums.Single(item => item.Id == albumId);
+        var album = app.SavedAlbums.Single(item => item.Id == albumId);
         var settings = new AlbumSettingsWindow(app, album)
         { Owner = viewer, ShowActivated = false };
         var tableCheck = settings.Dispatcher.InvokeAsync(async () =>
@@ -240,10 +246,10 @@ public sealed class WidgetUiTests
         Assert.True(afterClose.Single(item => item.Id != albumId).IsOpen);
 
         var savedAlbums = GetSavedAlbumMenuItems(placeholder);
-        Assert.Equal(new[] { "photos（未显示）", "未设置相册（当前）" }, savedAlbums.Select(item => item.Header));
+        Assert.Equal(new[] { "photos（未显示）", "other（已显示）" }, savedAlbums.Select(item => item.Header));
         savedAlbums[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        var reopened = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window != placeholder);
-        Assert.Equal(new[] { "photos（当前）", "未设置相册（已显示）" }, GetSavedAlbumMenuItems(reopened).Select(item => item.Header));
+        var reopened = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
+        Assert.Equal(new[] { "photos（当前）", "other（已显示）" }, GetSavedAlbumMenuItems(reopened).Select(item => item.Header));
         var (close, _) = GetClosingMenuItems(reopened);
         close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.False(reopened.IsVisible);

@@ -30,7 +30,7 @@ public partial class App : Application
     internal Photo Placeholder { get; private set; } = null!;
     internal bool IsExiting { get; private set; }
     internal bool CanChangeStartup { get; private set; }
-    internal IReadOnlyList<AlbumState> Albums => _library.Albums;
+    internal IEnumerable<AlbumState> SavedAlbums => _library.Albums.Where(album => album.HasSource);
     internal string Language => _library.Language;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -146,7 +146,7 @@ public partial class App : Application
 
     internal void MarkActive(AlbumState album)
     {
-        if (_library.LastAlbum == album.Id)
+        if (!album.HasSource || _library.LastAlbum == album.Id)
             return;
         _library.LastAlbum = album.Id;
         SaveSoon();
@@ -158,6 +158,8 @@ public partial class App : Application
         if (!IsExiting)
         {
             album.IsOpen = false;
+            if (!album.HasSource)
+                _library.Albums.Remove(album);
             UpdateTopmostWindows();
         }
         _dirty = true;

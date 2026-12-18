@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using ImageMagick;
 using Microsoft.Win32;
 
@@ -87,11 +88,34 @@ public sealed class AlbumTests
     }
 
     [Fact]
+    public void StoreOmitsUnconfiguredWidgetsAndDoesNotRestoreLegacyDrafts()
+    {
+        using var workspace = new TempFolder();
+        var store = new LibraryStore(workspace.Path);
+        var configured = new AlbumState { Folder = Path.Combine(workspace.Path, "offline"), IsOpen = false };
+        var draft = new AlbumState();
+        var state = new LibraryState { Albums = [draft, configured], LastAlbum = draft.Id, Language = "ja" };
+        var path = Path.Combine(workspace.Path, "albums.json");
+
+        store.Save(state);
+        var written = JsonSerializer.Deserialize<LibraryState>(File.ReadAllText(path))!;
+        Assert.Equal(2, state.Albums.Count);
+        Assert.Equal(configured.Id, Assert.Single(written.Albums).Id);
+        Assert.Null(written.LastAlbum);
+        Assert.Equal("ja", written.Language);
+
+        File.WriteAllText(path, JsonSerializer.Serialize(state));
+        var restored = store.Load();
+        Assert.Equal(configured.Id, Assert.Single(restored.Albums).Id);
+        Assert.Null(restored.LastAlbum);
+    }
+
+    [Fact]
     public void StoreKeepsLastGoodConfigurationWhenPrimaryIsUnreadable()
     {
         using var workspace = new TempFolder();
         var store = new LibraryStore(workspace.Path);
-        var original = new AlbumState { Width = 488 };
+        var original = new AlbumState { Folder = workspace.Path, Width = 488 };
         store.Save(new LibraryState { Albums = [original] });
         original.Width = 600;
         store.Save(new LibraryState { Albums = [original] });

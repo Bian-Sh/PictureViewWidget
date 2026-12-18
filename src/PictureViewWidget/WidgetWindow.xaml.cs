@@ -202,7 +202,7 @@ public partial class WidgetWindow : Window
     }
 
     private void UpdateEmptyPrompt() => EmptyPrompt.Visibility =
-        _displayedFile is null && (_load is null || string.IsNullOrWhiteSpace(_album.Folder))
+        _displayedFile is null && (_load is null || !_album.HasSource)
             ? Visibility.Visible : Visibility.Collapsed;
 
     private void Reflow()
@@ -727,7 +727,7 @@ public partial class WidgetWindow : Window
         menu.Items.Add(MenuCommand(_app.Text("NewWidget"), "Ctrl+N", () => _app.NewAlbum()));
         var albums = new MenuItem { Header = _app.Text("OpenSaved") };
         var emptyAlbum = _app.Text("EmptyAlbum");
-        foreach (var album in _app.Albums)
+        foreach (var album in _app.SavedAlbums)
         {
             var status = album.Id == _album.Id ? "AlbumCurrent" : album.IsOpen ? "AlbumShown" : "AlbumHidden";
             var label = _app.Text("SavedAlbumEntry", album.DisplayName(emptyAlbum), _app.Text(status));
@@ -822,6 +822,7 @@ public partial class WidgetWindow : Window
         }
         var sameFolder = string.Equals(_album.Folder, folder, StringComparison.OrdinalIgnoreCase);
         _album.SetSource(folder, _album.Recursive, sameFolder ? _album.Excluded : []);
+        _app.MarkActive(_album);
         _app.SaveSoon();
         await Reload();
     }
@@ -844,7 +845,10 @@ public partial class WidgetWindow : Window
         SetCanvasHover(Surface.IsMouseOver);
         SetHover(WidgetRoot.IsMouseOver);
         if (saved)
+        {
+            _app.MarkActive(_album);
             _app.SaveSoon();
+        }
         if (saved || dialog.FilesRecycled)
             await Reload();
         else
