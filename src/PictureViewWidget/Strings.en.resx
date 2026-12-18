@@ -17,7 +17,7 @@
   <data name="ResizeCanvas" xml:space="preserve"><value>Drag to resize the widget</value></data>
   <data name="GripName" xml:space="preserve"><value>Widget handle</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>Close this widget</value></data>
-  <data name="ExitQuestion" xml:space="preserve"><value>Quit the app? Your configured albums will be kept.</value></data>
+  <data name="ExitQuestion" xml:space="preserve"><value>Quit the app?&#10;All widgets will close. Your configured albums will be kept.</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Album settings</value></data>
   <data name="NewWidget" xml:space="preserve"><value>New widget</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>Open a saved album</value></data>

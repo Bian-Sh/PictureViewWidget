@@ -17,7 +17,7 @@
   <data name="ResizeCanvas" xml:space="preserve"><value>ドラッグでサイズを変更</value></data>
   <data name="GripName" xml:space="preserve"><value>ウィジェットのハンドル</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>このウィジェットを閉じる</value></data>
-  <data name="ExitQuestion" xml:space="preserve"><value>アプリを終了しますか？設定済みのアルバムは保持されます。</value></data>
+  <data name="ExitQuestion" xml:space="preserve"><value>アプリを終了しますか？&#10;すべてのウィジェットが閉じます。設定済みのアルバムは保持されます。</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>アルバム設定</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新しいウィジェット</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>保存済みのアルバムを開く</value></data>
