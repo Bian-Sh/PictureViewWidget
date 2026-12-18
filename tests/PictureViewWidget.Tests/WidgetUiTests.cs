@@ -30,11 +30,12 @@ public sealed class WidgetUiTests
         File.WriteAllBytes(Path.Combine(folder, "03-broken.png"), [0x50]);
 
         var profile = Path.Combine(directory, "profile");
-        var album = new AlbumState { Folder = folder, Seconds = 2 };
+        var album = new AlbumState { Folder = folder, Seconds = 2, IsOpen = false };
         var other = new AlbumState
         {
             Folder = Directory.CreateDirectory(Path.Combine(directory, "other")).FullName,
             Play = false,
+            IsOpen = false,
             Anchor = new ScreenAnchor(300, 450)
         };
         var store = new LibraryStore(profile);
@@ -60,6 +61,8 @@ public sealed class WidgetUiTests
                 {
                     try
                     {
+                        Assert.Empty(app.Windows.OfType<WidgetWindow>());
+                        app.ShowWidget();
                         var restoring = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
                         Assert.False(restoring.ShowInTaskbar);
                         Assert.True(restoring.LoadingHint.IsVisible);
@@ -72,6 +75,7 @@ public sealed class WidgetUiTests
                         restoring.UpdateLayout();
                         Capture(restoring.WidgetRoot, "album-loading.png");
 
+                        app.OpenAlbum(Assert.Single(app.SavedAlbums, entry => entry.Id == other.Id), activate: false);
                         app.NewAlbum(activate: false);
                         var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
                         GetClosingMenuItems(draft);
@@ -511,7 +515,7 @@ public sealed class WidgetUiTests
         Assert.Equal("Files: 3", settings.FileCount.Text);
         Assert.Equal("Include subfolders", settings.Recursive.Content);
         Assert.Contains("Space", Assert.IsType<string>(settings.ExclusionShortcutHelp.ToolTip), StringComparison.Ordinal);
-        Assert.False(settings.Startup.IsEnabled);
+        Assert.Null(settings.FindName("Startup"));
         Assert.False(settings.RevealFile.IsEnabled);
         Assert.False(settings.DeleteFiles.IsEnabled);
         Assert.Equal(DataGridSelectionMode.Extended, files.SelectionMode);

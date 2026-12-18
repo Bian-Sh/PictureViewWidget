@@ -88,6 +88,21 @@ public sealed class AlbumTests
     }
 
     [Fact]
+    public void StoreDistinguishesAnEmptySavedStateFromFirstRun()
+    {
+        using var workspace = new TempFolder();
+        var store = new LibraryStore(workspace.Path);
+
+        Assert.Empty(store.Load(out var hasSavedState).Albums);
+        Assert.False(hasSavedState);
+
+        store.Save(new LibraryState());
+
+        Assert.Empty(store.Load(out hasSavedState).Albums);
+        Assert.True(hasSavedState);
+    }
+
+    [Fact]
     public void StoreOmitsUnconfiguredWidgetsAndDoesNotRestoreLegacyDrafts()
     {
         using var workspace = new TempFolder();

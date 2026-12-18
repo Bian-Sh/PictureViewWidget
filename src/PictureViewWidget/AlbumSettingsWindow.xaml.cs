@@ -24,7 +24,7 @@ public partial class AlbumSettingsWindow : Window
     private CancellationTokenSource? _thumbnailPeekLoad;
     private ToolTip? _thumbnailPeek;
     private string? _directory;
-    private bool _startupBefore, _ready, _closed;
+    private bool _ready, _closed;
     private (FilePreview Item, Point Origin, FilePreview[] Selection)? _rowClick;
 
     internal bool FilesRecycled { get; private set; }
@@ -40,13 +40,6 @@ public partial class AlbumSettingsWindow : Window
         Recursive.IsChecked = album.Recursive;
         Play.IsChecked = album.Play;
         Seconds.Text = album.Seconds.ToString(CultureInfo.InvariantCulture);
-        Startup.IsEnabled = _app.CanChangeStartup;
-        try { Startup.IsChecked = _startupBefore = _app.IsStartupEnabled(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            Startup.IsEnabled = false;
-            Error.Text = _app.Text("StartupReadFailed");
-        }
 
         Loaded += async (_, _) =>
         {
@@ -386,18 +379,6 @@ public partial class AlbumSettingsWindow : Window
             Error.Text = _app.Text("InvalidInterval");
             Seconds.SelectAll();
             Seconds.Focus();
-            return;
-        }
-
-        try
-        {
-            var startup = Startup.IsChecked == true;
-            if (Startup.IsEnabled && startup != _startupBefore)
-                _app.SetStartup(startup);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            Error.Text = _app.Text("StartupWriteFailed", error.Message);
             return;
         }
 

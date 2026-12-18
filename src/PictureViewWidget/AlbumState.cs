@@ -66,7 +66,14 @@ internal sealed class LibraryStore(string directory)
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private string FilePath => Path.Combine(directory, "albums.json");
 
-    public LibraryState Load() => ConfiguredOnly(Read(FilePath) ?? Read(FilePath + ".bak") ?? new LibraryState());
+    public LibraryState Load() => Load(out _);
+
+    public LibraryState Load(out bool hasSavedState)
+    {
+        var state = Read(FilePath) ?? Read(FilePath + ".bak");
+        hasSavedState = state is not null;
+        return state is null ? new LibraryState() : ConfiguredOnly(state);
+    }
 
     public void Save(LibraryState state)
     {

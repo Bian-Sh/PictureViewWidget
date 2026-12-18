@@ -64,19 +64,20 @@ public partial class App : Application
         }
 
         _store = new LibraryStore(directory);
-        _library = _store.Load();
+        _library = _store.Load(out var hasSavedState);
         _library.Language = UiText.Normalize(_library.Language);
         ApplyLanguageResources();
         Placeholder = AlbumImages.ColorCard();
         _saveTimer.Tick += (_, _) => SaveNow();
         _topmostTimer.Tick += (_, _) => UpdateTopmostWindows();
         Tray = new TrayIcon(this);
-        var open = _library.Albums.Where(album => album.IsOpen).ToList();
-        if (open.Count == 0)
-            OpenLastAlbumOrNew(activate: false);
-        else
-            foreach (var album in open)
-                OpenAlbum(album, activate: false);
+        if (!hasSavedState)
+        {
+            NewAlbum(activate: false);
+            return;
+        }
+        foreach (var album in _library.Albums.Where(album => album.IsOpen).ToArray())
+            OpenAlbum(album, activate: false);
     }
 
     internal string Text(string key, params object[] values) => UiText.Get(Language, key, values);
@@ -134,9 +135,16 @@ public partial class App : Application
     internal void ShowWidget()
     {
         if (PreferredWidget is { } window)
+        {
             ActivateWidget(window);
+            return;
+        }
+
+        var last = _library.Albums.FirstOrDefault(album => album.Id == _library.LastAlbum) ?? _library.Albums.LastOrDefault();
+        if (last is not null)
+            OpenAlbum(last);
         else
-            OpenLastAlbumOrNew(activate: true);
+            NewAlbum();
     }
 
     internal void EditOpenAlbum(AlbumState album)
@@ -145,15 +153,6 @@ public partial class App : Application
             return;
         ActivateWidget(window);
         window.EditAlbum();
-    }
-
-    private void OpenLastAlbumOrNew(bool activate)
-    {
-        var last = _library.Albums.FirstOrDefault(album => album.Id == _library.LastAlbum) ?? _library.Albums.LastOrDefault();
-        if (last is not null)
-            OpenAlbum(last, activate);
-        else
-            NewAlbum(activate);
     }
 
     private static void ActivateWidget(WidgetWindow window)

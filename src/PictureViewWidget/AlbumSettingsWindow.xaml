@@ -282,7 +282,7 @@
         </Grid>
 
         <Grid Grid.Row="3" Margin="0,15,0,0">
-            <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                 <CheckBox x:Name="Play" Content="{DynamicResource AutoPlay}" VerticalAlignment="Center" Margin="0,0,18,0" />
                 <Label Content="{DynamicResource Interval}" Target="{Binding ElementName=Seconds}" Padding="0" Margin="0,0,7,0" VerticalAlignment="Center" />
@@ -290,8 +290,7 @@
                          AutomationProperties.Name="{DynamicResource IntervalSeconds}" />
                 <TextBlock Text="{DynamicResource Seconds}" Margin="5,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
-            <CheckBox x:Name="Startup" Grid.Row="1" Content="{DynamicResource Startup}" Margin="0,1,0,12" />
-            <DockPanel Grid.Row="2" HorizontalAlignment="Stretch">
+            <DockPanel Grid.Row="1" HorizontalAlignment="Stretch">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="{DynamicResource Cancel}" Style="{StaticResource Action}" IsCancel="True" MinWidth="70" />
                     <Button x:Name="SaveSettings" Content="{DynamicResource Save}" Style="{StaticResource Action}" Background="#225D4B" BorderBrush="#225D4B" Foreground="White"
