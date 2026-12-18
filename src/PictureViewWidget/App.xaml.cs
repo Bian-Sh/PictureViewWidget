@@ -33,6 +33,7 @@ public partial class App : Application
     internal bool CanChangeStartup { get; private set; }
     internal TrayIcon? Tray { get; private set; }
     internal IEnumerable<AlbumState> SavedAlbums => _library.Albums.Where(album => album.HasSource);
+    internal IEnumerable<AlbumState> OpenAlbums => _library.Albums.Where(album => _windows.ContainsKey(album.Id));
     internal string Language => _library.Language;
     internal bool CanRunGlobalCommands => !IsExiting && !_exitPromptOpen && !_windows.Values.Any(window => window.IsDialogOpen);
     internal WidgetWindow? PreferredWidget =>
@@ -138,12 +139,21 @@ public partial class App : Application
             OpenLastAlbumOrNew(activate: true);
     }
 
-    internal void EditPreferredAlbum()
+    internal void EditOpenAlbum(AlbumState album)
     {
-        if (PreferredWidget is not { } window)
+        if (!_windows.TryGetValue(album.Id, out var window))
             return;
         ActivateWidget(window);
         window.EditAlbum();
+    }
+
+    internal void SetTopmost(AlbumState album, bool enabled)
+    {
+        if (!_windows.ContainsKey(album.Id) || album.AlwaysOnTop == enabled)
+            return;
+        album.AlwaysOnTop = enabled;
+        UpdateTopmostWindows();
+        SaveSoon();
     }
 
     private void OpenLastAlbumOrNew(bool activate)

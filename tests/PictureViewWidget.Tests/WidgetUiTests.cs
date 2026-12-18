@@ -302,8 +302,11 @@ public sealed class WidgetUiTests
         app.SetLanguage(UiText.DefaultLanguage);
         tray.RefreshMenu();
         var commands = tray.Menu.Items.OfType<Forms.ToolStripMenuItem>().ToDictionary(item => Assert.IsType<string>(item.Text));
-        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置…", "退出应用" }, commands.Keys);
-        Assert.False(commands["相册设置…"].Enabled);
+        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置", "始终置顶", "随 Windows 登录启动", "退出应用" }, commands.Keys);
+        Assert.False(commands["相册设置"].Enabled);
+        Assert.False(commands["始终置顶"].Enabled);
+        Assert.False(commands["随 Windows 登录启动"].Enabled);
+        Assert.False(commands["随 Windows 登录启动"].Checked);
         var saved = commands["打开已保存的相册"].DropDownItems.OfType<Forms.ToolStripMenuItem>().ToArray();
         Assert.Equal(new[] { "photos（未显示）", "other（未显示）" }, saved.Select(item => item.Text));
         Assert.All(store.Load().Albums, album => Assert.False(album.IsOpen));
@@ -325,19 +328,50 @@ public sealed class WidgetUiTests
         Assert.Single(saved, item => item.Text?.StartsWith(lastName + "（", StringComparison.Ordinal) == false).PerformClick();
         commands["新建挂件"].PerformClick();
         await WaitUntil(() => app.Windows.OfType<WidgetWindow>().Count() == 3);
+
+        var original = app.Windows.OfType<WidgetWindow>().ToArray();
+        app.NewAlbum(activate: false);
+        var extra = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => !original.Contains(window));
         tray.RefreshMenu();
-        var settings = Assert.Single(tray.Menu.Items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == "相册设置…");
+        var emptyName = app.Text("EmptyAlbum");
+        Assert.Equal(new[] { $"{emptyName}（1）", $"{emptyName}（2）" },
+            GetTrayItem(tray.Menu.Items, "相册设置").DropDownItems.OfType<Forms.ToolStripMenuItem>()
+                .Where(item => item.Text?.StartsWith(emptyName, StringComparison.Ordinal) == true).Select(item => item.Text));
+        extra.Close();
+        tray.RefreshMenu();
+
+        var targetAlbum = Assert.Single(app.OpenAlbums, album => album.HasSource && album.DisplayName("") == lastName);
+        var otherAlbum = Assert.Single(app.OpenAlbums, album => album.HasSource && album.Id != targetAlbum.Id);
+        var pinMenu = GetTrayItem(tray.Menu.Items, "始终置顶");
+        var pin = GetTrayItem(pinMenu.DropDownItems, lastName);
+        Assert.False(pin.Checked);
+        pin.PerformClick();
+        await WaitUntil(() => store.Load().Albums.Single(album => album.Id == targetAlbum.Id).AlwaysOnTop);
+        Assert.True(targetAlbum.AlwaysOnTop);
+        Assert.False(otherAlbum.AlwaysOnTop);
+        tray.RefreshMenu();
+        pin = GetTrayItem(GetTrayItem(tray.Menu.Items, "始终置顶").DropDownItems, lastName);
+        Assert.True(pin.Checked);
+        pin.PerformClick();
+        await WaitUntil(() => !targetAlbum.AlwaysOnTop);
+
+        app.MarkActive(otherAlbum);
+        Assert.NotSame(shown, app.PreferredWidget);
+        var settings = GetTrayItem(tray.Menu.Items, "相册设置");
         Assert.True(settings.Enabled);
-        settings.PerformClick();
+        GetTrayItem(settings.DropDownItems, lastName).PerformClick();
         await WaitUntil(() => app.Windows.OfType<AlbumSettingsWindow>().Any(window => window.IsVisible));
         var dialog = Assert.Single(app.Windows.OfType<AlbumSettingsWindow>());
-        Assert.Same(app.PreferredWidget, dialog.Owner);
+        Assert.Same(shown, dialog.Owner);
         Assert.False(dialog.ShowInTaskbar);
         Assert.False(app.CanRunGlobalCommands);
         dialog.Close();
         await WaitUntil(() => app.CanRunGlobalCommands && app.Windows.OfType<WidgetWindow>().All(window => !window.LoadingHint.IsVisible));
-        return Assert.Single(tray.Menu.Items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == "退出应用");
+        return GetTrayItem(tray.Menu.Items, "退出应用");
     }
+
+    private static Forms.ToolStripMenuItem GetTrayItem(Forms.ToolStripItemCollection items, string text) =>
+        Assert.Single(items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == text);
 
     private static (MenuItem Close, MenuItem Exit) GetClosingMenuItems(WidgetWindow widget)
     {
