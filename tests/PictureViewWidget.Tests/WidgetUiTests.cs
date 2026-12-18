@@ -306,9 +306,8 @@ public sealed class WidgetUiTests
         app.SetLanguage(UiText.DefaultLanguage);
         tray.RefreshMenu();
         var commands = tray.Menu.Items.OfType<Forms.ToolStripMenuItem>().ToDictionary(item => Assert.IsType<string>(item.Text));
-        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置", "始终置顶", "随 Windows 登录启动", "退出应用" }, commands.Keys);
+        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置", "随 Windows 登录启动", "退出应用" }, commands.Keys);
         Assert.False(commands["相册设置"].Enabled);
-        Assert.False(commands["始终置顶"].Enabled);
         Assert.False(commands["随 Windows 登录启动"].Enabled);
         Assert.False(commands["随 Windows 登录启动"].Checked);
         var saved = commands["打开已保存的相册"].DropDownItems.OfType<Forms.ToolStripMenuItem>().ToArray();
@@ -344,21 +343,8 @@ public sealed class WidgetUiTests
         extra.Close();
         tray.RefreshMenu();
 
-        var targetAlbum = Assert.Single(app.OpenAlbums, album => album.HasSource && album.DisplayName("") == lastName);
-        var otherAlbum = Assert.Single(app.OpenAlbums, album => album.HasSource && album.Id != targetAlbum.Id);
-        var pinMenu = GetTrayItem(tray.Menu.Items, "始终置顶");
-        var pin = GetTrayItem(pinMenu.DropDownItems, lastName);
-        Assert.False(pin.Checked);
-        pin.PerformClick();
-        await WaitUntil(() => store.Load().Albums.Single(album => album.Id == targetAlbum.Id).AlwaysOnTop);
-        Assert.True(targetAlbum.AlwaysOnTop);
-        Assert.False(otherAlbum.AlwaysOnTop);
-        tray.RefreshMenu();
-        pin = GetTrayItem(GetTrayItem(tray.Menu.Items, "始终置顶").DropDownItems, lastName);
-        Assert.True(pin.Checked);
-        pin.PerformClick();
-        await WaitUntil(() => !targetAlbum.AlwaysOnTop);
-
+        Assert.DoesNotContain(tray.Menu.Items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == "始终置顶");
+        var otherAlbum = Assert.Single(app.OpenAlbums, album => album.HasSource && album.DisplayName("") != lastName);
         app.MarkActive(otherAlbum);
         Assert.NotSame(shown, app.PreferredWidget);
         var settings = GetTrayItem(tray.Menu.Items, "相册设置");

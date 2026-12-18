@@ -147,15 +147,6 @@ public partial class App : Application
         window.EditAlbum();
     }
 
-    internal void SetTopmost(AlbumState album, bool enabled)
-    {
-        if (!_windows.ContainsKey(album.Id) || album.AlwaysOnTop == enabled)
-            return;
-        album.AlwaysOnTop = enabled;
-        UpdateTopmostWindows();
-        SaveSoon();
-    }
-
     private void OpenLastAlbumOrNew(bool activate)
     {
         var last = _library.Albums.FirstOrDefault(album => album.Id == _library.LastAlbum) ?? _library.Albums.LastOrDefault();

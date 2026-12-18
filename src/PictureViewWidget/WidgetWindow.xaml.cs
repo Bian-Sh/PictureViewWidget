@@ -833,8 +833,9 @@ public partial class WidgetWindow : Window
         };
         enable.Click += (_, _) =>
         {
-            _app.SetTopmost(_album, enable.IsChecked);
-            fullscreen.IsEnabled = _album.AlwaysOnTop;
+            _album.AlwaysOnTop = fullscreen.IsEnabled = enable.IsChecked;
+            _app.UpdateTopmostWindows();
+            _app.SaveSoon();
         };
         fullscreen.Click += (_, _) =>
         {

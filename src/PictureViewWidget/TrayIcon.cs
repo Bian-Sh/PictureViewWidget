@@ -46,19 +46,17 @@ internal sealed class TrayIcon : IDisposable
             albums.DropDownItems.Add(Command(_app.SavedAlbumLabel(album), () => _app.OpenAlbum(album)));
         albums.Enabled = albums.DropDownItems.Count > 0;
 
-        var settings = new Forms.ToolStripMenuItem(_app.Text("SettingsTitle"));
-        var topmost = new Forms.ToolStripMenuItem(_app.Text("TopmostMenu"));
-        AddOpenAlbumCommands(settings, topmost);
         Menu.Items.AddRange([
             Command(_app.Text("ShowWidget"), _app.ShowWidget),
             Command(_app.Text("NewWidget"), () => _app.NewAlbum()),
-            albums, settings, topmost, StartupCommand(), new Forms.ToolStripSeparator(),
+            albums, AlbumSettingsMenu(), StartupCommand(), new Forms.ToolStripSeparator(),
             Command(_app.Text("ExitKeep"), () => _app.ConfirmExit())
         ]);
     }
 
-    private void AddOpenAlbumCommands(Forms.ToolStripMenuItem settings, Forms.ToolStripMenuItem topmost)
+    private Forms.ToolStripMenuItem AlbumSettingsMenu()
     {
+        var settings = new Forms.ToolStripMenuItem(_app.Text("SettingsTitle"));
         var empty = _app.Text("EmptyAlbum");
         foreach (var albums in _app.OpenAlbums.GroupBy(album => album.DisplayName(empty), StringComparer.OrdinalIgnoreCase))
         {
@@ -69,14 +67,12 @@ internal sealed class TrayIcon : IDisposable
                 var name = album.DisplayName(empty);
                 var label = sameName ? _app.Text("SavedAlbumEntry", name, ++number) : name;
                 var edit = Command(label, () => _app.EditOpenAlbum(album));
-                var pin = Command(label, () => _app.SetTopmost(album, !album.AlwaysOnTop));
-                edit.ToolTipText = pin.ToolTipText = album.Folder;
-                pin.Checked = album.AlwaysOnTop;
+                edit.ToolTipText = album.Folder;
                 settings.DropDownItems.Add(edit);
-                topmost.DropDownItems.Add(pin);
             }
         }
-        settings.Enabled = topmost.Enabled = settings.DropDownItems.Count > 0;
+        settings.Enabled = settings.DropDownItems.Count > 0;
+        return settings;
     }
 
     private Forms.ToolStripMenuItem StartupCommand()
