@@ -3,13 +3,17 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/PictureViewWidget.ico</ApplicationIcon>
     <AssemblyName>PictureViewWidget</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />
     <InternalsVisibleTo Include="PictureViewWidget.Tests" />
+    <EmbeddedResource Include="Assets/PictureViewWidget.ico" />
+    <Using Remove="System.Drawing;System.Windows.Forms" />
   </ItemGroup>
 </Project>

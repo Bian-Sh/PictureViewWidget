@@ -20,6 +20,7 @@ public partial class App : Application
     private Mutex? _instance;
     private bool _ownsInstance;
     private bool _dirty;
+    private bool _exitPromptOpen;
     private string? _lastSaveError;
     private readonly string? _profileOverride;
 
@@ -30,8 +31,12 @@ public partial class App : Application
     internal Photo Placeholder { get; private set; } = null!;
     internal bool IsExiting { get; private set; }
     internal bool CanChangeStartup { get; private set; }
+    internal TrayIcon? Tray { get; private set; }
     internal IEnumerable<AlbumState> SavedAlbums => _library.Albums.Where(album => album.HasSource);
     internal string Language => _library.Language;
+    internal bool CanRunGlobalCommands => !IsExiting && !_exitPromptOpen && !_windows.Values.Any(window => window.IsDialogOpen);
+    internal WidgetWindow? PreferredWidget =>
+        _library.LastAlbum is { } id && _windows.TryGetValue(id, out var window) ? window : _windows.Values.FirstOrDefault();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -64,23 +69,22 @@ public partial class App : Application
         Placeholder = AlbumImages.ColorCard();
         _saveTimer.Tick += (_, _) => SaveNow();
         _topmostTimer.Tick += (_, _) => UpdateTopmostWindows();
+        Tray = new TrayIcon(this);
         var open = _library.Albums.Where(album => album.IsOpen).ToList();
         if (open.Count == 0)
-        {
-            var last = _library.Albums.FirstOrDefault(album => album.Id == _library.LastAlbum) ?? _library.Albums.LastOrDefault();
-            if (last is not null)
-                OpenAlbum(last, activate: false);
-            else
-                NewAlbum(activate: false);
-        }
+            OpenLastAlbumOrNew(activate: false);
         else
-        {
             foreach (var album in open)
                 OpenAlbum(album, activate: false);
-        }
     }
 
     internal string Text(string key, params object[] values) => UiText.Get(Language, key, values);
+
+    internal string SavedAlbumLabel(AlbumState album, Guid? current = null)
+    {
+        var status = album.Id == current ? "AlbumCurrent" : album.IsOpen ? "AlbumShown" : "AlbumHidden";
+        return Text("SavedAlbumEntry", album.DisplayName(Text("EmptyAlbum")), Text(status));
+    }
 
     internal string? SelectFolder(Window owner, string? currentFolder)
     {
@@ -97,6 +101,7 @@ public partial class App : Application
             return;
         _library.Language = language;
         ApplyLanguageResources();
+        Tray?.UpdateLanguage();
         foreach (var window in _windows.Values)
             window.UpdateLocalizedTitle();
         SaveSoon();
@@ -125,12 +130,44 @@ public partial class App : Application
         OpenAlbum(album, activate);
     }
 
+    internal void ShowWidget()
+    {
+        if (PreferredWidget is { } window)
+            ActivateWidget(window);
+        else
+            OpenLastAlbumOrNew(activate: true);
+    }
+
+    internal void EditPreferredAlbum()
+    {
+        if (PreferredWidget is not { } window)
+            return;
+        ActivateWidget(window);
+        window.EditAlbum();
+    }
+
+    private void OpenLastAlbumOrNew(bool activate)
+    {
+        var last = _library.Albums.FirstOrDefault(album => album.Id == _library.LastAlbum) ?? _library.Albums.LastOrDefault();
+        if (last is not null)
+            OpenAlbum(last, activate);
+        else
+            NewAlbum(activate);
+    }
+
+    private static void ActivateWidget(WidgetWindow window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+        window.Activate();
+    }
+
     internal void OpenAlbum(AlbumState album, bool activate = true)
     {
         if (_windows.TryGetValue(album.Id, out var existing))
         {
             if (activate)
-                existing.Activate();
+                ActivateWidget(existing);
             return;
         }
 
@@ -173,6 +210,24 @@ public partial class App : Application
         Shutdown();
     }
 
+    internal void ConfirmExit(WidgetWindow? owner = null)
+    {
+        if (!CanRunGlobalCommands)
+            return;
+
+        owner ??= PreferredWidget;
+        _exitPromptOpen = true;
+        try
+        {
+            if (owner is { WindowState: WindowState.Minimized })
+                owner.WindowState = WindowState.Normal;
+            var confirmed = owner is null ? new ExitAppDialog(null).ShowDialog() == true : owner.ShowExitConfirmation();
+            if (confirmed && !IsExiting)
+                ExitKeepingAlbums();
+        }
+        finally { _exitPromptOpen = false; }
+    }
+
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         IsExiting = true;
@@ -182,6 +237,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Tray?.Dispose();
         _topmostTimer.Stop();
         SaveNow();
         if (_ownsInstance)

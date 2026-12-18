@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ImageMagick;
+using Forms = System.Windows.Forms;
 
 namespace PictureViewWidget.Tests;
 
@@ -60,6 +61,7 @@ public sealed class WidgetUiTests
                     try
                     {
                         var restoring = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
+                        Assert.False(restoring.ShowInTaskbar);
                         Assert.True(restoring.LoadingHint.IsVisible);
                         Assert.False(restoring.EmptyHint.IsVisible);
                         Assert.False(restoring.LoadingHint.IsHitTestVisible);
@@ -74,15 +76,18 @@ public sealed class WidgetUiTests
                         var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
                         GetClosingMenuItems(draft);
                         await ExerciseWindows(app, store, album.Id);
-                        app.OpenAlbum(app.SavedAlbums.Single(item => item.Id == album.Id), activate: false);
+                        var trayExit = await ExerciseTray(app, store);
                         exiting = app.Windows.OfType<WidgetWindow>().ToArray();
                         Assert.Equal(3, exiting.Length);
+                        Assert.All(exiting, window => Assert.False(window.ShowInTaskbar));
                         var (_, exit) = GetClosingMenuItems(exiting[0]);
-                        await AnswerExit(exiting[0], exit, prompt => prompt.CancelButton);
+                        await AnswerExit(app, exiting[0], () => exit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)),
+                            prompt => prompt.CancelButton);
                         Assert.False(app.IsExiting);
                         Assert.All(exiting, window => Assert.True(window.IsVisible));
                         exitDeadline.Start();
-                        await AnswerExit(exiting[0], exit, prompt => prompt.ExitButton, capture: true);
+                        await AnswerExit(app, Assert.IsType<WidgetWindow>(app.PreferredWidget), trayExit.PerformClick,
+                            prompt => prompt.ExitButton, capture: true);
                     }
                     catch (Exception error)
                     {
@@ -95,6 +100,7 @@ public sealed class WidgetUiTests
                 if (failure is null)
                 {
                     Assert.True(app.IsExiting);
+                    Assert.True(app.Tray?.Menu.IsDisposed);
                     Assert.Equal(3, exiting.Length);
                     Assert.All(exiting, window => Assert.False(window.IsVisible));
                     var saved = store.Load().Albums;
@@ -279,6 +285,58 @@ public sealed class WidgetUiTests
     {
         var submenu = Assert.Single(ReadContextMenu(widget).OfType<MenuItem>(), item => Equals(item.Header, "打开已保存的相册"));
         return submenu.Items.Cast<MenuItem>().ToArray();
+    }
+
+    private static async Task<Forms.ToolStripMenuItem> ExerciseTray(App app, LibraryStore store)
+    {
+        var tray = Assert.IsType<TrayIcon>(app.Tray);
+        foreach (var window in app.Windows.OfType<WidgetWindow>().ToArray())
+            window.Close();
+        Assert.Empty(app.Windows.OfType<WidgetWindow>());
+        Assert.False(app.IsExiting);
+        Assert.False(tray.Menu.IsDisposed);
+
+        app.SetLanguage("en");
+        tray.RefreshMenu();
+        Assert.Equal("Show widget", tray.Menu.Items[0].Text);
+        app.SetLanguage(UiText.DefaultLanguage);
+        tray.RefreshMenu();
+        var commands = tray.Menu.Items.OfType<Forms.ToolStripMenuItem>().ToDictionary(item => Assert.IsType<string>(item.Text));
+        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置…", "退出应用" }, commands.Keys);
+        Assert.False(commands["相册设置…"].Enabled);
+        var saved = commands["打开已保存的相册"].DropDownItems.OfType<Forms.ToolStripMenuItem>().ToArray();
+        Assert.Equal(new[] { "photos（未显示）", "other（未显示）" }, saved.Select(item => item.Text));
+        Assert.All(store.Load().Albums, album => Assert.False(album.IsOpen));
+
+        await AnswerExit(app, null, commands["退出应用"].PerformClick, prompt => prompt.CancelButton);
+        await WaitUntil(() => app.CanRunGlobalCommands);
+        Assert.Empty(app.Windows.OfType<WidgetWindow>());
+
+        var last = store.Load();
+        var lastName = Assert.Single(last.Albums, album => album.Id == last.LastAlbum).DisplayName("");
+        commands["显示挂件"].PerformClick();
+        await WaitUntil(() => app.Windows.OfType<WidgetWindow>().Any());
+        var shown = Assert.Single(app.Windows.OfType<WidgetWindow>());
+        Assert.EndsWith(" · " + lastName, shown.Title, StringComparison.Ordinal);
+        commands["显示挂件"].PerformClick();
+        await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.Same(shown, Assert.Single(app.Windows.OfType<WidgetWindow>()));
+
+        Assert.Single(saved, item => item.Text?.StartsWith(lastName + "（", StringComparison.Ordinal) == false).PerformClick();
+        commands["新建挂件"].PerformClick();
+        await WaitUntil(() => app.Windows.OfType<WidgetWindow>().Count() == 3);
+        tray.RefreshMenu();
+        var settings = Assert.Single(tray.Menu.Items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == "相册设置…");
+        Assert.True(settings.Enabled);
+        settings.PerformClick();
+        await WaitUntil(() => app.Windows.OfType<AlbumSettingsWindow>().Any(window => window.IsVisible));
+        var dialog = Assert.Single(app.Windows.OfType<AlbumSettingsWindow>());
+        Assert.Same(app.PreferredWidget, dialog.Owner);
+        Assert.False(dialog.ShowInTaskbar);
+        Assert.False(app.CanRunGlobalCommands);
+        dialog.Close();
+        await WaitUntil(() => app.CanRunGlobalCommands && app.Windows.OfType<WidgetWindow>().All(window => !window.LoadingHint.IsVisible));
+        return Assert.Single(tray.Menu.Items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == "退出应用");
     }
 
     private static (MenuItem Close, MenuItem Exit) GetClosingMenuItems(WidgetWindow widget)
@@ -620,19 +678,29 @@ public sealed class WidgetUiTests
         encoder.Save(stream);
     }
 
-    private static async Task AnswerExit(WidgetWindow view, MenuItem exit, Func<ExitAppDialog, Button> choose, bool capture = false)
+    private static async Task AnswerExit(App app, WidgetWindow? view, Action request, Func<ExitAppDialog, Button> choose, bool capture = false)
     {
-        var click = view.Dispatcher.InvokeAsync(() => exit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
-        await WaitUntil(() => view.OwnedWindows.OfType<ExitAppDialog>().Any(window => window.IsVisible));
-        var dialog = Assert.Single(view.OwnedWindows.OfType<ExitAppDialog>());
+        var click = app.Dispatcher.InvokeAsync(request);
+        await WaitUntil(() => app.Windows.OfType<ExitAppDialog>().Any(window => window.IsVisible));
+        var dialog = Assert.Single(app.Windows.OfType<ExitAppDialog>());
         Assert.Same(view, dialog.Owner);
         Assert.Equal("退出应用", dialog.Title);
+        Assert.False(dialog.ShowInTaskbar);
         Assert.True(dialog.CancelButton.IsDefault);
         Assert.Same(dialog.CancelButton, FocusManager.GetFocusedElement(dialog));
-        var owner = Bounds(view);
-        var prompt = Bounds(dialog);
-        Assert.InRange(Math.Abs((owner.Left + owner.Width / 2) - (prompt.Left + prompt.Width / 2)), 0, 1);
-        Assert.InRange(Math.Abs((owner.Top + owner.Height / 2) - (prompt.Top + prompt.Height / 2)), 0, 1);
+        if (view is null)
+            Assert.Equal(WindowStartupLocation.CenterScreen, dialog.WindowStartupLocation);
+        else
+        {
+            var owner = Bounds(view);
+            var prompt = Bounds(dialog);
+            var center = new ScreenAnchor(owner.Left + owner.Width / 2, owner.Top + owner.Height / 2);
+            var (work, _) = WindowPlacement.WorkArea(center);
+            var left = Math.Clamp(center.X - prompt.Width / 2, work.Left, Math.Max(work.Left, work.Right - prompt.Width));
+            var top = Math.Clamp(center.Y - prompt.Height / 2, work.Top, Math.Max(work.Top, work.Bottom - prompt.Height));
+            Assert.True(Math.Abs(prompt.Left - left) <= 1 && Math.Abs(prompt.Top - top) <= 1,
+                $"退出确认框未在工作区内相对挂件居中：挂件 {owner}，确认框 {prompt}，工作区 {work}。");
+        }
         if (capture)
             Capture((FrameworkElement)dialog.Content, "08-exit-dialog.png", dialog.Background);
         choose(dialog).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

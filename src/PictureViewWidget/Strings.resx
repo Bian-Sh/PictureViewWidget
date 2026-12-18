@@ -19,6 +19,7 @@
   <data name="CloseWidget" xml:space="preserve"><value>关闭此挂件</value></data>
   <data name="ExitQuestion" xml:space="preserve"><value>确定退出应用？&#10;退出会关闭所有挂件，已设置的相册会保留。</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>相册设置</value></data>
+  <data name="ShowWidget" xml:space="preserve"><value>显示挂件</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新建挂件</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>打开已保存的相册</value></data>
   <data name="SavedAlbumEntry" xml:space="preserve"><value>{0}（{1}）</value></data>

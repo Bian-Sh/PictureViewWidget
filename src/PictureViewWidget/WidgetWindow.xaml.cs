@@ -703,23 +703,22 @@ public partial class WidgetWindow : Window
     private void OnNext(object sender, RoutedEventArgs e) => Navigate(1);
     private void OnCloseDot(object sender, RoutedEventArgs e) => Close();
 
-    private void ConfirmExit()
+    internal bool IsDialogOpen => _dialogOpen;
+
+    internal bool ShowExitConfirmation()
     {
-        if (_dialogOpen || _closed || _app.IsExiting)
-            return;
+        if (_closed)
+            return false;
 
         _dialogOpen = true;
         RefreshControls();
-        bool? confirmed;
-        try { confirmed = new ExitAppDialog(this).ShowDialog(); }
-        finally { _dialogOpen = false; }
-
-        if (_closed || _app.IsExiting)
-            return;
-        if (confirmed == true)
-            _app.ExitKeepingAlbums();
-        else
-            RefreshControls();
+        try { return new ExitAppDialog(this).ShowDialog() == true; }
+        finally
+        {
+            _dialogOpen = false;
+            if (!_closed && !_app.IsExiting)
+                RefreshControls();
+        }
     }
 
     private void OnMenuOpening(object sender, ContextMenuEventArgs e)
@@ -733,13 +732,8 @@ public partial class WidgetWindow : Window
         menu.Items.Add(MenuCommand(_app.Text("SettingsTitle") + "…", "Ctrl+,", EditAlbum));
         menu.Items.Add(MenuCommand(_app.Text("NewWidget"), "Ctrl+N", () => _app.NewAlbum()));
         var albums = new MenuItem { Header = _app.Text("OpenSaved") };
-        var emptyAlbum = _app.Text("EmptyAlbum");
         foreach (var album in _app.SavedAlbums)
-        {
-            var status = album.Id == _album.Id ? "AlbumCurrent" : album.IsOpen ? "AlbumShown" : "AlbumHidden";
-            var label = _app.Text("SavedAlbumEntry", album.DisplayName(emptyAlbum), _app.Text(status));
-            albums.Items.Add(MenuCommand(label, null, () => _app.OpenAlbum(album)));
-        }
+            albums.Items.Add(MenuCommand(_app.SavedAlbumLabel(album, _album.Id), null, () => _app.OpenAlbum(album)));
         albums.IsEnabled = albums.Items.Count > 0;
         menu.Items.Add(albums);
         menu.Items.Add(new Separator());
@@ -757,7 +751,7 @@ public partial class WidgetWindow : Window
         }
         menu.Items.Add(languages);
         menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), "Ctrl+W", Close));
-        menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, ConfirmExit));
+        menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, () => _app.ConfirmExit(this)));
     }
 
     internal MenuItem CreateTopmostMenu()
@@ -842,7 +836,7 @@ public partial class WidgetWindow : Window
         RefreshControls();
     }
 
-    private async void EditAlbum()
+    internal async void EditAlbum()
     {
         _dialogOpen = true;
         RefreshControls();

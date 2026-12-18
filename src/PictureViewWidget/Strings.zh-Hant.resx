@@ -19,6 +19,7 @@
   <data name="CloseWidget" xml:space="preserve"><value>關閉這個小工具</value></data>
   <data name="ExitQuestion" xml:space="preserve"><value>確定結束應用程式？&#10;所有小工具都會關閉，已設定的相簿會保留。</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>相簿設定</value></data>
+  <data name="ShowWidget" xml:space="preserve"><value>顯示小工具</value></data>
   <data name="NewWidget" xml:space="preserve"><value>新增小工具</value></data>
   <data name="OpenSaved" xml:space="preserve"><value>開啟已儲存的相簿</value></data>
   <data name="SavedAlbumEntry" xml:space="preserve"><value>{0}（{1}）</value></data>
