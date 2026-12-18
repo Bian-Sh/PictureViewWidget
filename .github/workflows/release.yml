@@ -1,0 +1,100 @@
+name: 发布 Windows 安装包
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 测试并构建 x64 MSI
+    runs-on: windows-2025
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      tag_sha: ${{ steps.package.outputs.tag_sha }}
+    steps:
+      - name: 检出 Tag 对应源码
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 配置 .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 运行测试
+        run: dotnet test PictureViewWidget.slnx -c Release
+
+      - name: 恢复 WiX
+        run: dotnet tool restore
+
+      - name: 构建并验证安装包
+        id: package
+        shell: pwsh
+        run: |
+          $tagSha = git rev-parse --verify $env:GITHUB_REF
+          if ($LASTEXITCODE -ne 0) { throw '无法读取发布 Tag。' }
+          $tagCommit = git rev-parse --verify "$env:GITHUB_REF^{commit}"
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -ne (git rev-parse HEAD)) { throw '检出的提交不是发布 Tag 所指的提交。' }
+          $package = ./installer/release-package.ps1 -Tag $env:GITHUB_REF_NAME -Directory outputs/release
+          ./installer/release-package.ps1 -Tag $env:GITHUB_REF_NAME -Directory outputs/release -VerifyOnly
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          $lines = git for-each-ref '--format=%(contents:subject)%0a%0a%(contents:body)' $env:GITHUB_REF
+          if ($LASTEXITCODE -ne 0) { throw '无法读取发布说明。' }
+          $notes = ($lines -join "`n").Trim()
+          if (!$notes) { $notes = "发布 PictureViewWidget $($package.Version)。" }
+          Set-Content -LiteralPath outputs/release/release-notes.md -Value $notes -Encoding utf8
+          "version=$($package.Version)" >> $env:GITHUB_OUTPUT
+          "tag_sha=$tagSha" >> $env:GITHUB_OUTPUT
+
+      - name: 归档安装包及校验清单
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: PictureViewWidget-${{ steps.package.outputs.version }}-win-x64
+          path: |
+            outputs/release/PictureViewWidget-Setup-${{ steps.package.outputs.version }}-win-x64.msi
+            outputs/release/SHA256SUMS.txt
+            outputs/release/release-notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: 发布 GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: 取回已校验的安装包
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: PictureViewWidget-${{ needs.build.outputs.version }}-win-x64
+
+      - name: 校验并发布
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG_SHA: ${{ needs.build.outputs.tag_sha }}
+        run: |
+          sha256sum --check --strict SHA256SUMS.txt
+          remote_tag=$(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
+          if [[ "$remote_tag" != "$TAG_SHA" ]]; then
+            echo '远端 Tag 已变化，停止发布。' >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            "PictureViewWidget-Setup-$VERSION-win-x64.msi" SHA256SUMS.txt \
+            --verify-tag --title "PictureViewWidget $VERSION" --notes-file release-notes.md

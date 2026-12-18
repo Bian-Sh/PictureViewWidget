@@ -10,11 +10,13 @@
 
 ## 获取与运行
 
-从 [GitHub Releases](https://github.com/Bian-Sh/PictureViewWidget/releases) 获取 Windows x64 发布包。自包含发布包已带 .NET 运行时；如果发布页还没有可下载的版本，请使用[源码运行方式](#从源码开发)。
+从 [GitHub Releases](https://github.com/Bian-Sh/PictureViewWidget/releases/latest) 下载 `PictureViewWidget-Setup-X.Y.Z-win-x64.msi`。安装包自带 .NET 和图片解码库，安装后是多文件，无需另装运行时。
 
-1. 安装后启动看图挂件；使用本地构建的目录版时，直接运行目录中的 `PictureViewWidget.exe`。首次启动时会看到内置色卡和相机提示。
+1. 双击 MSI 安装，按 Windows 提示授权。安装后从开始菜单打开 `PictureViewWidget`；首次启动时会看到内置色卡和相机提示。
 2. 在图面上右键，选择 **「选择图片文件夹」**。选中文件夹后即可浏览。
 3. 按 `Ctrl+,` 打开 **「相册设置」**，调整子文件夹扫描、轮播间隔与排除项；按 `Ctrl+N` 可新建另一个挂件。
+
+升级前从托盘退出应用，再安装更高版本的 MSI。升级不会覆盖相册配置。若要卸载，先在托盘关闭「随 Windows 登录启动」（如果已开启），退出应用后在 Windows「已安装的应用」中卸载。首版 MSI 未做代码签名。
 
 ## 操作速查
 
@@ -81,10 +83,25 @@ dotnet run --project src/PictureViewWidget -- --data-dir .\outputs\local-profile
 
 ```powershell
 $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
-dotnet publish src/PictureViewWidget -c Release -r win-x64 --self-contained true -o ".\outputs\${stamp}-win-x64"
+dotnet publish src/PictureViewWidget -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o ".\outputs\${stamp}-win-x64"
 ```
 
 保留输出目录内的全部文件，从该目录运行 `PictureViewWidget.exe`。应用源码位于 [`src/PictureViewWidget`](src/PictureViewWidget)，测试位于 [`tests/PictureViewWidget.Tests`](tests/PictureViewWidget.Tests)；交互和状态规则见[设计说明](docs/design.md)。
+
+## 打包与发布
+
+在 Windows 上用 PowerShell 7 从仓库根目录运行。WiX 版本由项目的工具清单固定：
+
+```powershell
+dotnet tool restore
+$tag = 'v0.1.0'
+$stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
+$output = "outputs/${stamp}-${tag}"
+./installer/release-package.ps1 -Tag $tag -Directory $output
+./installer/release-package.ps1 -Tag $tag -Directory $output -VerifyOnly
+```
+
+`-VerifyOnly` 也适用于已下载的附件；将 MSI 和 `SHA256SUMS.txt` 放在同一目录即可。脚本按 Tag 读回 MSI 版本，核对平台、关键文件和 SHA-256。未发布过的 `vX.Y.Z` 稳定 Tag 推送到 GitHub 后，[发布工作流](.github/workflows/release.yml)会检出 Tag 指定的提交，运行测试，再构建和发布 MSI 与校验清单。普通分支推送不会发版；用带附注 Tag 的正文填写中文发布说明。
 
 ## 图片鸣谢
 

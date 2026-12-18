@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="PictureViewWidget" Manufacturer="Bian-Sh" Language="1033" Codepage="936"
+      Version="$(ProductVersion)" UpgradeCode="16B8D925-6D90-44A2-BB8B-C8E26D8A6D03" Scope="perMachine">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装较新版本的看图挂件。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PictureViewWidget">
+        <Component Id="Widget" Guid="*">
+          <File Id="WidgetExe" Source="!(bindpath.Publish)\PictureViewWidget.exe" KeyPath="yes">
+            <Shortcut Id="WidgetStartMenu" Directory="ProgramMenuFolder" Name="PictureViewWidget"
+                Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+          </File>
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Product" Title="PictureViewWidget" Level="1">
+      <ComponentRef Id="Widget" />
+      <ComponentGroupRef Id="PublishFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="PublishFiles" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.Publish)\**">
+        <Exclude Files="!(bindpath.Publish)\PictureViewWidget.exe" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

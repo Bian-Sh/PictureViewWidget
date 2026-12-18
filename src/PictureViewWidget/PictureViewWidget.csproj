@@ -11,9 +11,19 @@
     <AssemblyName>PictureViewWidget</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.0" GeneratePathProperty="true" />
     <InternalsVisibleTo Include="PictureViewWidget.Tests" />
     <EmbeddedResource Include="Assets/PictureViewWidget.ico" />
     <Using Remove="System.Drawing;System.Windows.Forms" />
   </ItemGroup>
+  <Target Name="IncludePublishNotices" AfterTargets="ComputeFilesToPublish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_CorePack Include="@(ResolvedRuntimePack)" Condition="'%(Identity)' == 'Microsoft.NETCore.App.Runtime.$(RuntimeIdentifier)'" />
+      <_DesktopPack Include="@(ResolvedRuntimePack)" Condition="'%(Identity)' == 'Microsoft.WindowsDesktop.App.Runtime.$(RuntimeIdentifier)'" />
+      <ResolvedFileToPublish Include="@(_CorePack->'%(PackageDirectory)/LICENSE.TXT')" RelativePath="licenses/dotnet-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(_CorePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" RelativePath="licenses/dotnet-THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(_DesktopPack->'%(PackageDirectory)/LICENSE')" RelativePath="licenses/windowsdesktop-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="$(PkgMagick_NET-Q8-AnyCPU)/Notice.txt" RelativePath="licenses/Magick.NET-Notice.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>
