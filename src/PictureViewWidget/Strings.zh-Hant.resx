@@ -30,6 +30,12 @@
   <data name="ResetView" xml:space="preserve"><value>重設取景</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>結束應用程式</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>介面語言</value></data>
+  <data name="AppearanceMenu" xml:space="preserve"><value>外觀</value></data>
+  <data name="SquareCorners" xml:space="preserve"><value>直角</value></data>
+  <data name="SmallCorners" xml:space="preserve"><value>小圓角</value></data>
+  <data name="LargeCorners" xml:space="preserve"><value>大圓角</value></data>
+  <data name="CustomCorners" xml:space="preserve"><value>自訂圓角</value></data>
+  <data name="CornerRadiusLabel" xml:space="preserve"><value>圓角半徑</value></data>
   <data name="TopmostMenu" xml:space="preserve"><value>始終置頂</value></data>
   <data name="TopmostEnabled" xml:space="preserve"><value>啟用置頂</value></data>
   <data name="TopmostDuringFullscreen" xml:space="preserve"><value>全螢幕應用程式上仍置頂</value></data>

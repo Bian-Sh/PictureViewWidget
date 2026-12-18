@@ -1,0 +1,24 @@
+<Window x:Class="PictureViewWidget.CornerRadiusDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource CustomCorners}" Width="320" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" WindowStyle="ToolWindow" ShowInTaskbar="False"
+        Background="#F7F7F5" Foreground="#232624" FontFamily="{DynamicResource UiFont}"
+        Language="{DynamicResource UiLanguage}" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FocusManager.FocusedElement="{Binding ElementName=Radius}">
+    <StackPanel Margin="16">
+        <DockPanel Margin="0,0,0,6">
+            <TextBlock DockPanel.Dock="Right" MinWidth="26" TextAlignment="Right" FontWeight="SemiBold"
+                       Text="{Binding Value, ElementName=Radius, StringFormat={}{0:0}}" />
+            <TextBlock Text="{DynamicResource CornerRadiusLabel}" TextWrapping="Wrap" />
+        </DockPanel>
+        <Slider x:Name="Radius" IsMoveToPointEnabled="True" IsSnapToTickEnabled="True"
+                TickFrequency="1" SmallChange="1" LargeChange="4" AutomationProperties.Name="{DynamicResource CornerRadiusLabel}" />
+        <StackPanel Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button MinWidth="82" MinHeight="32" Margin="0,0,8,0" Padding="8,4" Content="{DynamicResource Cancel}"
+                    IsCancel="True" Click="OnCancel" />
+            <Button MinWidth="82" MinHeight="32" Padding="8,4" Content="{DynamicResource Save}"
+                    IsDefault="True" Click="OnSave" />
+        </StackPanel>
+    </StackPanel>
+</Window>

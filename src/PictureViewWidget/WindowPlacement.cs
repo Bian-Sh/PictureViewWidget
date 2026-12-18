@@ -109,6 +109,9 @@ internal static class WindowPlacement
 
     public static void ClearFrame(nint window)
     {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            return;
+
         uint square = 1;
         uint noBorder = 0xfffffffe;
         DwmSetWindowAttribute(window, 33, ref square, sizeof(uint));

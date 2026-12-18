@@ -30,6 +30,12 @@
   <data name="ResetView" xml:space="preserve"><value>表示をリセット</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>アプリを終了</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>表示言語</value></data>
+  <data name="AppearanceMenu" xml:space="preserve"><value>外観</value></data>
+  <data name="SquareCorners" xml:space="preserve"><value>角丸なし</value></data>
+  <data name="SmallCorners" xml:space="preserve"><value>小さい角丸</value></data>
+  <data name="LargeCorners" xml:space="preserve"><value>大きい角丸</value></data>
+  <data name="CustomCorners" xml:space="preserve"><value>角丸を調整</value></data>
+  <data name="CornerRadiusLabel" xml:space="preserve"><value>角丸の半径</value></data>
   <data name="TopmostMenu" xml:space="preserve"><value>常に手前に表示</value></data>
   <data name="TopmostEnabled" xml:space="preserve"><value>常に手前に表示する</value></data>
   <data name="TopmostDuringFullscreen" xml:space="preserve"><value>全画面アプリの前にも表示する</value></data>

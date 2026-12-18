@@ -105,13 +105,13 @@
         </Border>
 
         <Thumb x:Name="ResizeGrip" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2"
-               Cursor="SizeNWSE" Opacity="0" IsEnabled="False" IsHitTestVisible="False"
+               Cursor="SizeNWSE" Opacity="0" IsEnabled="False" IsHitTestVisible="False" Padding="0,0,4,4"
                DragStarted="OnResizeStarted" DragDelta="OnResizeDelta" DragCompleted="OnResizeCompleted"
                ToolTip="{DynamicResource ResizeCanvas}" AutomationProperties.Name="{DynamicResource ResizeCanvas}">
             <Thumb.Template>
                 <ControlTemplate TargetType="Thumb">
                     <Grid Background="Transparent">
-                        <Canvas Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4"
+                        <Canvas Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="{TemplateBinding Padding}"
                                 IsHitTestVisible="False">
                             <Canvas.Effect><DropShadowEffect BlurRadius="3" ShadowDepth="1" Opacity="0.75" /></Canvas.Effect>
                             <Path Fill="White" Data="M 11,2 H 13 V 4 H 11 Z M 8,5 H 10 V 7 H 8 Z M 11,5 H 13 V 7 H 11 Z M 5,8 H 7 V 10 H 5 Z M 8,8 H 10 V 10 H 8 Z M 11,8 H 13 V 10 H 11 Z M 2,11 H 4 V 13 H 2 Z M 5,11 H 7 V 13 H 5 Z M 8,11 H 10 V 13 H 8 Z M 11,11 H 13 V 13 H 11 Z" />

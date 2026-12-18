@@ -12,6 +12,8 @@ internal sealed class LibraryState
 
 internal sealed class AlbumState
 {
+    internal const int MaxCornerRadius = 32;
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string? Folder { get; set; }
     public bool Recursive { get; set; }
@@ -22,6 +24,7 @@ internal sealed class AlbumState
     public bool IsOpen { get; set; } = true;
     public bool AlwaysOnTop { get; set; }
     public bool AlwaysOnTopInFullscreen { get; set; }
+    public int CornerRadius { get; set => field = Math.Clamp(value, 0, MaxCornerRadius); }
     public double Width { get; set; } = 480;
     public ScreenAnchor? Anchor { get; set; }
     public string? CurrentFile { get; set; }

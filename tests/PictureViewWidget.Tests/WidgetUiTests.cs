@@ -259,6 +259,8 @@ public sealed class WidgetUiTests
         Assert.Equal("01.webp", Assert.Single(album.Excluded));
 
         app.SetLanguage(UiText.DefaultLanguage);
+        await CheckCornerRounding(viewer, empty);
+        await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).CornerRadius == 22);
         HoverGrip(viewer);
         viewer.CloseDot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(viewer.IsVisible);
@@ -271,6 +273,8 @@ public sealed class WidgetUiTests
         Assert.Equal(new[] { "photos（未显示）", "other（已显示）" }, savedAlbums.Select(item => item.Header));
         savedAlbums[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         var reopened = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
+        reopened.UpdateLayout();
+        Assert.Null(reopened.Surface.InputHitTest(new Point(4, 4)));
         Assert.Equal(new[] { "photos（当前）", "other（已显示）" }, GetSavedAlbumMenuItems(reopened).Select(item => item.Header));
         var (close, _) = GetClosingMenuItems(reopened);
         close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -392,6 +396,79 @@ public sealed class WidgetUiTests
         surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, true, 40d, 40d]));
         surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, false, 40d, 40d]));
         return surface.ContextMenu.Items;
+    }
+
+    private static async Task CheckCornerRounding(WidgetWindow widget, WidgetWindow other)
+    {
+        var corner = new Point(1, 1);
+        var previewCorner = new Point(4, 4);
+        var before = Bounds(widget);
+        Assert.NotNull(widget.WidgetRoot.InputHitTest(corner));
+        var presets = GetAppearanceItems(widget);
+        Assert.True(presets.Single(item => Equals(item.Header, "直角")).IsChecked);
+        presets.Single(item => Equals(item.Header, "大圆角")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        widget.UpdateLayout();
+        Assert.Null(widget.WidgetRoot.InputHitTest(previewCorner));
+        GetAppearanceItems(widget).Single(item => Equals(item.Header, "直角")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        widget.UpdateLayout();
+        Assert.NotNull(widget.WidgetRoot.InputHitTest(corner));
+        GetAppearanceItems(widget).Single(item => Equals(item.Header, "小圆角")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        widget.UpdateLayout();
+        Assert.Null(widget.WidgetRoot.InputHitTest(corner));
+        Assert.NotNull(widget.WidgetRoot.InputHitTest(previewCorner));
+
+        await AdjustCornerRadius(widget, start: 8, radius: 22, save: false);
+        widget.UpdateLayout();
+        Assert.NotNull(widget.WidgetRoot.InputHitTest(previewCorner));
+        await AdjustCornerRadius(widget, start: 8, radius: 22, save: true);
+        widget.UpdateLayout();
+        Assert.Null(widget.WidgetRoot.InputHitTest(previewCorner));
+        Assert.True(GetAppearanceItems(widget).Single(item => Equals(item.Header, "自定义圆角…")).IsChecked);
+        Assert.NotNull(other.WidgetRoot.InputHitTest(corner));
+        Assert.Equal(before, Bounds(widget));
+
+        var bitmap = Render(widget.WidgetRoot);
+        Assert.Equal(0, PixelAlpha(bitmap, 1, 1));
+        Assert.Equal(255, PixelAlpha(bitmap, 40, 40));
+        Capture(widget.WidgetRoot, "widget-rounded.png");
+
+        Assert.True(widget.BeginResize(before.BottomRight));
+        widget.ResizeTo(before.BottomRight + new Vector(-30, 0));
+        widget.EndResize();
+        widget.UpdateLayout();
+        Assert.True(Bounds(widget).Width < before.Width);
+        Assert.Null(widget.Surface.InputHitTest(new Point(widget.Surface.ActualWidth - 1, widget.Surface.ActualHeight - 1)));
+    }
+
+    private static MenuItem[] GetAppearanceItems(WidgetWindow widget) => Assert.Single(ReadContextMenu(widget).OfType<MenuItem>(),
+        item => Equals(item.Header, "外观")).Items.OfType<MenuItem>().ToArray();
+
+    private static async Task AdjustCornerRadius(WidgetWindow widget, double start, double radius, bool save)
+    {
+        var custom = GetAppearanceItems(widget).Single(item => Equals(item.Header, "自定义圆角…"));
+        var check = widget.Dispatcher.InvokeAsync(() =>
+        {
+            var dialog = Assert.Single(widget.OwnedWindows.OfType<Window>(), window => window.IsVisible);
+            try
+            {
+                var slider = Assert.IsType<Slider>(FindVisual<Slider>(dialog));
+                Assert.Equal(start, slider.Value);
+                Assert.Equal(255, PixelAlpha(Render(widget.WidgetRoot), 4, 4));
+                slider.Value = radius;
+                widget.UpdateLayout();
+                Assert.Equal(0, PixelAlpha(Render(widget.WidgetRoot), 4, 4));
+                Capture((FrameworkElement)dialog.Content, "widget-corner-radius.png", dialog.Background);
+                var button = Assert.IsType<Button>(FindVisual<Button>(dialog, item => save ? item.IsDefault : item.IsCancel));
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            finally
+            {
+                if (dialog.IsVisible)
+                    dialog.Close();
+            }
+        }, DispatcherPriority.ApplicationIdle);
+        custom.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await check.Task;
     }
 
     private static async Task CheckTopmostSettings(WidgetWindow widget, WidgetWindow other, LibraryStore store, Guid albumId)
@@ -696,6 +773,14 @@ public sealed class WidgetUiTests
         var directory = Environment.GetEnvironmentVariable("PICTURE_WIDGET_EVIDENCE_DIR");
         if (directory is null)
             return;
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(Render(element, background)));
+        using var stream = File.Create(Path.Combine(directory, name));
+        encoder.Save(stream);
+    }
+
+    private static BitmapSource Render(FrameworkElement element, Brush? background = null)
+    {
         var visual = new DrawingVisual();
         var bounds = new Rect(new Size(element.ActualWidth, element.ActualHeight));
         using (var picture = visual.RenderOpen())
@@ -706,10 +791,14 @@ public sealed class WidgetUiTests
         }
         var bitmap = new RenderTargetBitmap((int)bounds.Width, (int)bounds.Height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(Path.Combine(directory, name));
-        encoder.Save(stream);
+        return bitmap;
+    }
+
+    private static byte PixelAlpha(BitmapSource bitmap, int x, int y)
+    {
+        var pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+        return pixel[3];
     }
 
     private static async Task AnswerExit(App app, WidgetWindow? view, Action request, Func<ExitAppDialog, Button> choose, bool capture = false)

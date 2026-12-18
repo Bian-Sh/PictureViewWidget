@@ -39,6 +39,7 @@ public partial class WidgetWindow : Window
     private (Point Pointer, Rect Bounds, Rect WorkArea, double Dpi)? _resize;
     private Rect _box = Rect.Empty;
     private Size? _targetCanvas;
+    private int? _previewCornerRadius;
     private bool ManipulatingWindow => _moving || _middleMove is not null || _resize is not null;
 
     internal WidgetWindow(App app, AlbumState album)
@@ -239,8 +240,17 @@ public partial class WidgetWindow : Window
 
     private void OnCanvasSize(object sender, SizeChangedEventArgs e)
     {
+        UpdateSurfaceClip(e.NewSize);
         _viewport.Resize(e.NewSize);
         RenderView();
+    }
+
+    private void UpdateSurfaceClip(Size size)
+    {
+        var radius = _previewCornerRadius ?? _album.CornerRadius;
+        Surface.Clip = radius == 0 ? null : new RectangleGeometry(new Rect(size), radius, radius);
+        var inset = Math.Max(4, radius / 4d);
+        ResizeGrip.Padding = new Thickness(0, 0, inset, inset);
     }
 
     private void RenderView()
@@ -739,6 +749,7 @@ public partial class WidgetWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuCommand(_app.Text("Rescan"), null, async () => await Reload()));
         menu.Items.Add(MenuCommand(_app.Text("ResetView"), "Home", ResetView));
+        menu.Items.Add(CreateAppearanceMenu());
         menu.Items.Add(CreateTopmostMenu());
         menu.Items.Add(new Separator());
         var languages = new MenuItem { Header = _app.Text("LanguageMenu") };
@@ -752,6 +763,59 @@ public partial class WidgetWindow : Window
         menu.Items.Add(languages);
         menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), "Ctrl+W", Close));
         menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, () => _app.ConfirmExit(this)));
+    }
+
+    private MenuItem CreateAppearanceMenu()
+    {
+        var menu = new MenuItem { Header = _app.Text("AppearanceMenu") };
+        (int Radius, string Label)[] presets = [(0, "SquareCorners"), (8, "SmallCorners"), (20, "LargeCorners")];
+        foreach (var (radius, label) in presets)
+        {
+            var item = MenuCommand(_app.Text(label), null, () => SetCornerRadius(radius));
+            item.IsCheckable = true;
+            item.IsChecked = _album.CornerRadius == radius;
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var custom = MenuCommand(_app.Text("CustomCorners") + "…", null, EditCornerRadius);
+        custom.IsCheckable = true;
+        custom.IsChecked = !presets.Any(preset => preset.Radius == _album.CornerRadius);
+        menu.Items.Add(custom);
+        return menu;
+    }
+
+    private void SetCornerRadius(int radius)
+    {
+        if (_album.CornerRadius == radius)
+            return;
+        _album.CornerRadius = radius;
+        UpdateSurfaceClip(Surface.RenderSize);
+        _app.SaveSoon();
+    }
+
+    private void EditCornerRadius()
+    {
+        _dialogOpen = true;
+        RefreshControls();
+        try
+        {
+            var dialog = new CornerRadiusDialog(this, _album.CornerRadius, radius =>
+            {
+                _previewCornerRadius = radius;
+                UpdateSurfaceClip(Surface.RenderSize);
+            });
+            if (dialog.ShowDialog() == true)
+                SetCornerRadius(dialog.Value);
+        }
+        finally
+        {
+            _previewCornerRadius = null;
+            UpdateSurfaceClip(Surface.RenderSize);
+            _dialogOpen = false;
+            SetCanvasHover(Surface.IsMouseOver);
+            SetHover(WidgetRoot.IsMouseOver);
+            RefreshControls();
+        }
     }
 
     internal MenuItem CreateTopmostMenu()

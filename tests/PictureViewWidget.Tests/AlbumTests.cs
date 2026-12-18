@@ -110,6 +110,23 @@ public sealed class AlbumTests
         Assert.Null(restored.LastAlbum);
     }
 
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData(",\"CornerRadius\":-5", 0)]
+    [InlineData(",\"CornerRadius\":22", 22)]
+    [InlineData(",\"CornerRadius\":64", 32)]
+    public void StoreKeepsCornerRadiusWithinTheSupportedRange(string option, int expected)
+    {
+        using var workspace = new TempFolder();
+        var path = Path.Combine(workspace.Path, "albums.json");
+        File.WriteAllText(path, "{\"Albums\":[{\"Folder\":\"photos\"" + option + "}]}");
+        var store = new LibraryStore(workspace.Path);
+        store.Save(store.Load());
+
+        using var saved = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(expected, saved.RootElement.GetProperty("Albums")[0].GetProperty("CornerRadius").GetInt32());
+    }
+
     [Fact]
     public void StoreKeepsLastGoodConfigurationWhenPrimaryIsUnreadable()
     {

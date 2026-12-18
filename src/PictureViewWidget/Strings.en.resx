@@ -30,6 +30,12 @@
   <data name="ResetView" xml:space="preserve"><value>Reset view</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>Quit</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
+  <data name="AppearanceMenu" xml:space="preserve"><value>Appearance</value></data>
+  <data name="SquareCorners" xml:space="preserve"><value>Square corners</value></data>
+  <data name="SmallCorners" xml:space="preserve"><value>Small rounded corners</value></data>
+  <data name="LargeCorners" xml:space="preserve"><value>Large rounded corners</value></data>
+  <data name="CustomCorners" xml:space="preserve"><value>Custom corners</value></data>
+  <data name="CornerRadiusLabel" xml:space="preserve"><value>Corner radius</value></data>
   <data name="TopmostMenu" xml:space="preserve"><value>Always on top</value></data>
   <data name="TopmostEnabled" xml:space="preserve"><value>Keep widget on top</value></data>
   <data name="TopmostDuringFullscreen" xml:space="preserve"><value>Stay on top of full-screen apps</value></data>
