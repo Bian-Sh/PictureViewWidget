@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -31,7 +30,6 @@ public partial class WidgetWindow : Window
     private int _requestedIndex = -1;
     private nint _hwnd;
     private bool _hovered, _canvasHovered, _menuOpen, _dialogOpen, _arranging, _moving, _closed, _startupReady;
-    private bool _closeConfirmed;
     private bool _yieldingToFullscreen;
     private nint _pinnedOverFullscreen;
     private Drag _drag;
@@ -80,7 +78,6 @@ public partial class WidgetWindow : Window
         };
         Activated += (_, _) => _app.MarkActive(_album);
         PreviewKeyDown += OnKeys;
-        Closing += OnClosing;
         Closed += (_, _) =>
         {
             _closed = true;
@@ -699,60 +696,30 @@ public partial class WidgetWindow : Window
     private void OnNext(object sender, RoutedEventArgs e) => Navigate(1);
     private void OnCloseDot(object sender, RoutedEventArgs e) => Close();
 
-    private void OnClosing(object? sender, CancelEventArgs e)
+    private void ConfirmExit()
     {
-        if (_app.IsExiting || _closeConfirmed)
-            return;
-        e.Cancel = true;
-        if (_dialogOpen)
+        if (_dialogOpen || _closed || _app.IsExiting)
             return;
 
         _dialogOpen = true;
         RefreshControls();
-        // 等关闭事件返回后再打开模态窗口，避免选择退出所有时重入关闭流程。
-        Dispatcher.InvokeAsync(ConfirmClose);
-    }
-
-    private void ConfirmClose()
-    {
-        if (_closed || _app.IsExiting)
-            return;
-
-        var prompt = new CloseWidgetDialog(this);
-        try { prompt.ShowDialog(); }
+        bool? confirmed;
+        try { confirmed = new ExitAppDialog(this).ShowDialog(); }
         finally { _dialogOpen = false; }
 
         if (_closed || _app.IsExiting)
             return;
-        switch (prompt.Selection)
-        {
-            case CloseWidgetDialog.Choice.CloseCurrent:
-                CloseCurrentWidget();
-                break;
-            case CloseWidgetDialog.Choice.ExitAll:
-                _app.ExitKeepingAlbums();
-                break;
-            default:
-                RefreshControls();
-                break;
-        }
-    }
-
-    private void CloseCurrentWidget()
-    {
-        _closeConfirmed = true;
-        Close();
+        if (confirmed == true)
+            _app.ExitKeepingAlbums();
+        else
+            RefreshControls();
     }
 
     private void OnMenuOpening(object sender, ContextMenuEventArgs e)
     {
         _menuOpen = true;
         RefreshControls();
-        PopulateContextMenu();
-    }
 
-    internal void PopulateContextMenu()
-    {
         var menu = Surface.ContextMenu;
         menu.Items.Clear();
         menu.Items.Add(MenuCommand(_app.Text("SelectFolder") + "…", null, ChooseAlbumFolder));
@@ -782,8 +749,8 @@ public partial class WidgetWindow : Window
             languages.Items.Add(item);
         }
         menu.Items.Add(languages);
-        menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), null, CloseCurrentWidget));
-        menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, _app.ExitKeepingAlbums));
+        menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), "Ctrl+W", Close));
+        menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, ConfirmExit));
     }
 
     internal MenuItem CreateTopmostMenu()

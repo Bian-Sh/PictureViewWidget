@@ -54,13 +54,18 @@ public sealed class WidgetUiTests
                 {
                     try
                     {
+                        var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
+                        GetClosingMenuItems(draft);
                         await ExerciseWindows(app, store, album.Id);
                         app.OpenAlbum(app.Albums.Single(item => item.Id == album.Id), activate: false);
                         exiting = app.Windows.OfType<WidgetWindow>().ToArray();
                         Assert.Equal(2, exiting.Length);
                         var (_, exit) = GetClosingMenuItems(exiting[0]);
+                        await AnswerExit(exiting[0], exit, prompt => prompt.CancelButton);
+                        Assert.False(app.IsExiting);
+                        Assert.All(exiting, window => Assert.True(window.IsVisible));
                         exitDeadline.Start();
-                        exit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        await AnswerExit(exiting[0], exit, prompt => prompt.ExitButton, capture: true);
                     }
                     catch (Exception error)
                     {
@@ -227,14 +232,12 @@ public sealed class WidgetUiTests
 
         app.SetLanguage(UiText.DefaultLanguage);
         HoverGrip(viewer);
-        await AnswerClose(viewer, prompt => prompt.CancelButton, capture: true);
-        Assert.True(viewer.IsVisible);
+        viewer.CloseDot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(viewer.IsVisible);
         Assert.True(placeholder.IsVisible);
-        await AnswerClose(viewer, prompt => prompt.CloseCurrentButton);
-        await WaitUntil(() => !viewer.IsVisible);
-        Assert.True(placeholder.IsVisible);
-        await WaitUntil(() => !store.Load().Albums.Single(item => item.Id == albumId).IsOpen);
-        Assert.True(store.Load().Albums.Single(item => item.Id != albumId).IsOpen);
+        var afterClose = store.Load().Albums;
+        Assert.False(afterClose.Single(item => item.Id == albumId).IsOpen);
+        Assert.True(afterClose.Single(item => item.Id != albumId).IsOpen);
 
         var savedAlbums = GetSavedAlbumMenuItems(placeholder);
         Assert.Equal(new[] { "photos（未显示）", "未设置相册（当前）" }, savedAlbums.Select(item => item.Header));
@@ -252,20 +255,29 @@ public sealed class WidgetUiTests
 
     private static MenuItem[] GetSavedAlbumMenuItems(WidgetWindow widget)
     {
-        widget.PopulateContextMenu();
-        var submenu = Assert.Single(widget.Surface.ContextMenu.Items.OfType<MenuItem>(), item => Equals(item.Header, "打开已保存的相册"));
+        var submenu = Assert.Single(ReadContextMenu(widget).OfType<MenuItem>(), item => Equals(item.Header, "打开已保存的相册"));
         return submenu.Items.Cast<MenuItem>().ToArray();
     }
 
     private static (MenuItem Close, MenuItem Exit) GetClosingMenuItems(WidgetWindow widget)
     {
-        widget.PopulateContextMenu();
-        var items = widget.Surface.ContextMenu.Items;
+        var items = ReadContextMenu(widget);
         var close = Assert.IsType<MenuItem>(items[^2]);
         var exit = Assert.IsType<MenuItem>(items[^1]);
         Assert.Equal("关闭此挂件", close.Header);
         Assert.Equal("退出应用", exit.Header);
         return (close, exit);
+    }
+
+    private static ItemCollection ReadContextMenu(WidgetWindow widget)
+    {
+        var surface = widget.Surface;
+        var constructor = typeof(ContextMenuEventArgs).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic,
+            [typeof(object), typeof(bool), typeof(double), typeof(double)]);
+        Assert.NotNull(constructor);
+        surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, true, 40d, 40d]));
+        surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, false, 40d, 40d]));
+        return surface.ContextMenu.Items;
     }
 
     private static async Task CheckTopmostSettings(WidgetWindow widget, WidgetWindow other, LibraryStore store, Guid albumId)
@@ -586,20 +598,23 @@ public sealed class WidgetUiTests
         encoder.Save(stream);
     }
 
-    private static async Task AnswerClose(WidgetWindow view, Func<CloseWidgetDialog, Button> choose, bool capture = false)
+    private static async Task AnswerExit(WidgetWindow view, MenuItem exit, Func<ExitAppDialog, Button> choose, bool capture = false)
     {
-        view.CloseDot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitUntil(() => view.OwnedWindows.OfType<CloseWidgetDialog>().Any(window => window.IsVisible));
-        var dialog = Assert.Single(view.OwnedWindows.OfType<CloseWidgetDialog>());
+        var click = view.Dispatcher.InvokeAsync(() => exit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
+        await WaitUntil(() => view.OwnedWindows.OfType<ExitAppDialog>().Any(window => window.IsVisible));
+        var dialog = Assert.Single(view.OwnedWindows.OfType<ExitAppDialog>());
         Assert.Same(view, dialog.Owner);
+        Assert.Equal("退出应用", dialog.Title);
+        Assert.True(dialog.CancelButton.IsDefault);
         Assert.Same(dialog.CancelButton, FocusManager.GetFocusedElement(dialog));
         var owner = Bounds(view);
         var prompt = Bounds(dialog);
         Assert.InRange(Math.Abs((owner.Left + owner.Width / 2) - (prompt.Left + prompt.Width / 2)), 0, 1);
         Assert.InRange(Math.Abs((owner.Top + owner.Height / 2) - (prompt.Top + prompt.Height / 2)), 0, 1);
         if (capture)
-            Capture((FrameworkElement)dialog.Content, "08-close-dialog.png", dialog.Background);
+            Capture((FrameworkElement)dialog.Content, "08-exit-dialog.png", dialog.Background);
         choose(dialog).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitUntil(() => !dialog.IsVisible);
+        await click.Task;
+        Assert.False(dialog.IsVisible);
     }
 }
