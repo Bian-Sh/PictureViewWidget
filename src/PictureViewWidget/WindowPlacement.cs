@@ -11,7 +11,9 @@ internal static class WindowPlacement
     public const double DockHeight = 26;
     public const double GripInset = DockHeight / 2;
     private const int WindowStyle = -16;
+    private const int ExtendedWindowStyle = -20;
     private const int Caption = 0x00C00000;
+    private const int TopmostStyle = 0x00000008;
     private const uint ZOrderOnly = 0x0213;
 
     public static Rect Fit(Size photo, double widthDip, ScreenAnchor anchor, Rect workArea, double dpi)
@@ -63,6 +65,8 @@ internal static class WindowPlacement
 
     public static void Move(nint window, Point origin) =>
         SetWindowPos(window, 0, (int)Math.Round(origin.X), (int)Math.Round(origin.Y), 0, 0, 0x0015);
+
+    public static bool IsTopmost(nint window) => (GetWindowLong(window, ExtendedWindowStyle) & TopmostStyle) != 0;
 
     public static void SetZOrderWithoutActivating(nint window, bool topmost) =>
         SetWindowPos(window, topmost ? -1 : 1, 0, 0, 0, 0, ZOrderOnly);

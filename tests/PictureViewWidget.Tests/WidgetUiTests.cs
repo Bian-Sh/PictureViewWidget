@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -468,6 +469,7 @@ public sealed class WidgetUiTests
 
     private static async Task CheckTopmostSettings(WidgetWindow widget, WidgetWindow other, LibraryStore store, Guid albumId)
     {
+        var handle = new WindowInteropHelper(widget).Handle;
         var menu = widget.CreateTopmostMenu();
         Assert.Equal("始终置顶", menu.Header);
         var items = menu.Items.Cast<MenuItem>().ToArray();
@@ -477,23 +479,38 @@ public sealed class WidgetUiTests
         Assert.False(enable.IsChecked);
         Assert.False(fullscreen.IsEnabled);
         Assert.False(widget.Topmost);
+        Assert.False(IsNativeTopmost(handle));
 
         enable.IsChecked = true;
         enable.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         var wasActive = widget.IsActive;
         widget.ApplyTopmostPolicy(null);
         Assert.True(widget.Topmost);
+        Assert.True(IsNativeTopmost(handle));
         Assert.True(fullscreen.IsEnabled);
         Assert.False(other.Topmost);
+
+        WindowPlacement.SetZOrderWithoutActivating(handle, topmost: false);
+        Assert.False(IsNativeTopmost(handle));
+        Assert.True(widget.Topmost);
+        widget.ApplyTopmostPolicy(null);
+        Assert.True(IsNativeTopmost(handle));
 
         var coverage = new ForegroundCoverage(1, new Rect(-50000, -50000, 100000, 100000));
         widget.ApplyTopmostPolicy(coverage);
         Assert.False(widget.Topmost);
+        Assert.False(IsNativeTopmost(handle));
+
+        WindowPlacement.SetZOrderWithoutActivating(handle, topmost: true);
+        Assert.True(IsNativeTopmost(handle));
+        widget.ApplyTopmostPolicy(coverage);
+        Assert.False(IsNativeTopmost(handle));
 
         fullscreen.IsChecked = true;
         fullscreen.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         widget.ApplyTopmostPolicy(coverage);
         Assert.True(widget.Topmost);
+        Assert.True(IsNativeTopmost(handle));
         Assert.Equal(wasActive, widget.IsActive);
         Assert.False(other.Topmost);
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId) is
@@ -505,12 +522,19 @@ public sealed class WidgetUiTests
         Assert.False(widget.Topmost);
         widget.ApplyTopmostPolicy(null);
         Assert.True(widget.Topmost);
+        Assert.True(IsNativeTopmost(handle));
 
         enable.IsChecked = false;
         enable.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.False(widget.Topmost);
+        Assert.False(IsNativeTopmost(handle));
         Assert.False(fullscreen.IsEnabled);
     }
+
+    private static bool IsNativeTopmost(nint window) => (GetWindowLong(window, -20) & 0x00000008) != 0;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(nint window, int index);
 
     private static async Task CheckFileTable(AlbumSettingsWindow settings, AlbumState album)
     {

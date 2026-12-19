@@ -862,9 +862,10 @@ public partial class WidgetWindow : Window
         if (Topmost != topmost)
             Topmost = topmost;
 
-        if (shouldYield && !_yieldingToFullscreen)
+        // WPF 的 Topmost 属性不会跟踪系统直接调整的窗口层级。
+        if (shouldYield && (!_yieldingToFullscreen || WindowPlacement.IsTopmost(_hwnd)))
             WindowPlacement.SetZOrderWithoutActivating(_hwnd, topmost: false);
-        else if (topmost && fullscreen != 0 && _pinnedOverFullscreen != fullscreen)
+        else if (topmost && (!WindowPlacement.IsTopmost(_hwnd) || (fullscreen != 0 && _pinnedOverFullscreen != fullscreen)))
             WindowPlacement.SetZOrderWithoutActivating(_hwnd, topmost: true);
 
         _yieldingToFullscreen = shouldYield;
