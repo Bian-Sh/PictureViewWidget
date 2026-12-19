@@ -49,6 +49,7 @@
 
 ## Windows 发布
 
-- Windows x64 MSI 压缩分发自包含的多文件应用。安装在 `%ProgramFiles%\PictureViewWidget`，从开始菜单启动；.NET/WPF 运行时和 Magick.NET 与主程序分开存放，不要求用户预装运行时。不裁剪运行时或解码格式。
+- Windows x64 MSI 压缩分发自包含的多文件应用。安装在 `%ProgramFiles%\PictureViewWidget`，从桌面或开始菜单启动；.NET/WPF 运行时和 Magick.NET 与主程序分开存放，不要求用户预装运行时。不裁剪运行时或解码格式。
+- 桌面和开始菜单的快捷方式由 MSI 原生安装与移除，使用主程序内嵌的多尺寸图标；应用运行时不创建快捷方式。
 - 稳定 Tag 的三段版本用于应用和 MSI。保持 `UpgradeCode` 不变用于原地升级；升级和卸载不处理当前用户的相册配置。安装器不启动应用，也不启用登录启动。
-- 本地和 GitHub Actions 使用同一打包脚本。发布前读回 MSI 版本与架构，检查多文件布局并生成 SHA-256。发布阶段再次核对校验和及远端 Tag。
+- 本地和 GitHub Actions 使用同一打包脚本。发布前读回 MSI 版本与架构，检查多文件布局和桌面快捷方式，并生成 SHA-256。发布阶段再次核对校验和及远端 Tag。

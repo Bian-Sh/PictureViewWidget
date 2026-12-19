@@ -66,6 +66,16 @@ foreach ($name in @('PictureViewWidget.exe', 'PictureViewWidget.dll', 'PictureVi
     if (!$names.Contains($name)) { throw "MSI 缺少自包含多文件发布所需的 $name。" }
 }
 
+$query = $database.OpenView('SELECT `Directory_`, `Component_`, `Target`, `Icon_`, `WkDir` FROM `Shortcut` WHERE `Shortcut` = ''WidgetDesktop''')
+$null = $query.Execute()
+$desktopShortcut = $query.Fetch()
+$query.Close()
+if (!$desktopShortcut -or $desktopShortcut.StringData(1) -cne 'DesktopFolder' -or
+        $desktopShortcut.StringData(2) -cne 'Widget' -or $desktopShortcut.StringData(3) -cne 'Product' -or
+        $desktopShortcut.StringData(4) -cne 'WidgetIcon.exe' -or $desktopShortcut.StringData(5) -cne 'INSTALLFOLDER') {
+    throw 'MSI 缺少指向看图挂件、使用应用图标的桌面快捷方式。'
+}
+
 $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 $line = "$hash  $assetName"
 if ($VerifyOnly) {

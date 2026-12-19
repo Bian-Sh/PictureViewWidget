@@ -12,7 +12,7 @@
 
 从 [GitHub Releases](https://github.com/Bian-Sh/PictureViewWidget/releases/latest) 下载 `PictureViewWidget-Setup-X.Y.Z-win-x64.msi`。安装包自带 .NET 和图片解码库，安装后是多文件，无需另装运行时。
 
-1. 双击 MSI 安装，按 Windows 提示授权。安装后从开始菜单打开 `PictureViewWidget`；首次启动时会看到内置色卡和相机提示。
+1. 双击 MSI 安装，按 Windows 提示授权。安装后可从桌面快捷方式或开始菜单打开 `PictureViewWidget`；首次启动时会看到内置色卡和相机提示。
 2. 在图面上右键，选择 **「选择图片文件夹」**。选中文件夹后即可浏览。
 3. 按 `Ctrl+,` 打开 **「相册设置」**，调整子文件夹扫描、轮播间隔与排除项；按 `Ctrl+N` 可新建另一个挂件。
 
@@ -101,7 +101,7 @@ $output = "outputs/${stamp}-${tag}"
 ./installer/release-package.ps1 -Tag $tag -Directory $output -VerifyOnly
 ```
 
-`-VerifyOnly` 也适用于已下载的附件；将 MSI 和 `SHA256SUMS.txt` 放在同一目录即可。脚本按 Tag 读回 MSI 版本，核对平台、关键文件和 SHA-256。未发布过的 `vX.Y.Z` 稳定 Tag 推送到 GitHub 后，[发布工作流](.github/workflows/release.yml)会检出 Tag 指定的提交，运行测试，再构建和发布 MSI 与校验清单。普通分支推送不会发版；用带附注 Tag 的正文填写中文发布说明。也可在 Actions 手动启动工作流，只构建 `0.0.0` 验证包，不创建 Release。
+`-VerifyOnly` 也适用于已下载、带桌面快捷方式的安装包；将 MSI 和 `SHA256SUMS.txt` 放在同一目录即可。脚本按 Tag 读回 MSI 版本，核对平台、关键文件、桌面快捷方式和 SHA-256。未发布过的 `vX.Y.Z` 稳定 Tag 推送到 GitHub 后，[发布工作流](.github/workflows/release.yml)会检出 Tag 指定的提交，运行测试，再构建和发布 MSI 与校验清单。普通分支推送不会发版；用带附注 Tag 的正文填写中文发布说明。也可在 Actions 手动启动工作流，只构建 `0.0.0` 验证包，不创建 Release。
 
 ## 图片鸣谢
 
