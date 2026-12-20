@@ -17,6 +17,9 @@
   <data name="ResizeCanvas" xml:space="preserve"><value>拖曳以調整小工具大小</value></data>
   <data name="GripName" xml:space="preserve"><value>小工具橫桿</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>關閉這個小工具</value></data>
+  <data name="RemoveWidget" xml:space="preserve"><value>移除這個小工具</value></data>
+  <data name="RemoveWidgetQuestion" xml:space="preserve"><value>將移除「{0}」小工具及其相簿設定和相片取景。不會刪除原始相片或資料夾。</value></data>
+  <data name="RemoveWidgetConfirm" xml:space="preserve"><value>移除小工具</value></data>
   <data name="ExitQuestion" xml:space="preserve"><value>確定結束應用程式？&#10;所有小工具都會關閉，已設定的相簿會保留。</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>相簿設定</value></data>
   <data name="ShowWidget" xml:space="preserve"><value>顯示小工具</value></data>
@@ -31,6 +34,18 @@
   <data name="ExcludeCurrentImage" xml:space="preserve"><value>排除目前圖片</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>結束應用程式</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>介面語言</value></data>
+  <data name="SizeModeMenu" xml:space="preserve"><value>視窗尺寸</value></data>
+  <data name="SizeModePicture" xml:space="preserve"><value>依圖片調整</value></data>
+  <data name="SizeModeSquare" xml:space="preserve"><value>正方形 (1:1)</value></data>
+  <data name="SizeModeLandscape" xml:space="preserve"><value>橫向 (16:9)</value></data>
+  <data name="SizeModePortrait" xml:space="preserve"><value>直向 (9:16)</value></data>
+  <data name="SizeModeCustom" xml:space="preserve"><value>自訂</value></data>
+  <data name="CustomSizeTitle" xml:space="preserve"><value>自訂視窗尺寸</value></data>
+  <data name="CustomSizeWidth" xml:space="preserve"><value>畫布寬度 (DIP)</value></data>
+  <data name="CustomSizeHeight" xml:space="preserve"><value>畫布高度 (DIP)</value></data>
+  <data name="CustomSizeScrubHint" xml:space="preserve"><value>左右拖曳調整數值，按一下輸入</value></data>
+  <data name="CustomSizeWidthRange" xml:space="preserve"><value>寬度須為 {0}–{1} DIP 的整數。</value></data>
+  <data name="CustomSizeHeightRange" xml:space="preserve"><value>高度須為 {0}–{1} DIP 的整數。</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>外觀</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>直角</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>小圓角</value></data>
@@ -49,7 +64,7 @@
   <data name="ThumbnailColumn" xml:space="preserve"><value>縮圖</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>檔案名稱</value></data>
   <data name="CropColumn" xml:space="preserve"><value>裁切</value></data>
-  <data name="CropDetail" xml:space="preserve"><value>實際縮放 {0}，完整顯示 {1}&#10;原圖範圍：起點 {2:0}, {3:0}，大小 {4:0} × {5:0} px&#10;畫布 {6:0} × {7:0} DIP，已儲存中心 {8:P0}, {9:P0}</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>實際縮放 {0}，初始倍率 {1}&#10;原圖範圍：起點 {2:0}, {3:0}，大小 {4:0} × {5:0} px&#10;畫布 {6:0} × {7:0} DIP，已儲存中心 {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>選取列</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>已選取 {0} 項</value></data>
   <data name="SelectAllFiles" xml:space="preserve"><value>全選</value></data>
@@ -80,5 +95,6 @@
   <data name="CannotOpen" xml:space="preserve"><value>無法開啟</value></data>
   <data name="LoadingPreview" xml:space="preserve"><value>正在載入預覽…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>無法儲存相簿設定。</value></data>
+  <data name="LoadFailed" xml:space="preserve"><value>無法讀取相簿設定，現有檔案未被覆寫。</value></data>
   <data name="NoExePath" xml:space="preserve"><value>找不到應用程式路徑。</value></data>
 </root>

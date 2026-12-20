@@ -1,8 +1,10 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 
 namespace PictureViewWidget;
@@ -64,7 +66,17 @@ public partial class App : Application
         }
 
         _store = new LibraryStore(directory);
-        _library = _store.Load(out var hasSavedState);
+        bool hasSavedState;
+        try
+        {
+            _library = _store.Load(out hasSavedState);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or JsonException or InvalidDataException)
+        {
+            MessageBox.Show(Text("LoadFailed") + "\n" + error.Message, Text("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
         _library.Language = UiText.Normalize(_library.Language);
         ApplyLanguageResources();
         Placeholder = AlbumImages.ColorCard();
@@ -191,6 +203,7 @@ public partial class App : Application
 
     internal void AlbumClosed(AlbumState album)
     {
+        var wasRegistered = _library.Albums.Contains(album);
         _windows.Remove(album.Id);
         if (!IsExiting)
         {
@@ -199,8 +212,34 @@ public partial class App : Application
                 _library.Albums.Remove(album);
             UpdateTopmostWindows();
         }
-        _dirty = true;
-        SaveNow();
+        if (wasRegistered)
+        {
+            _dirty = true;
+            SaveNow();
+        }
+    }
+
+    internal void RemoveAlbum(AlbumState album)
+    {
+        if (IsExiting || !_windows.TryGetValue(album.Id, out var window))
+            return;
+        if (!album.HasSource)
+        {
+            window.Close();
+            return;
+        }
+
+        var remaining = new LibraryState
+        {
+            Albums = _library.Albums.Where(item => item.Id != album.Id).ToList(),
+            LastAlbum = _library.LastAlbum == album.Id ? null : _library.LastAlbum,
+            Language = _library.Language
+        };
+        if (!TrySave(remaining, window))
+            return;
+
+        _library = remaining;
+        window.Close();
     }
 
     internal void ExitKeepingAlbums()
@@ -221,7 +260,11 @@ public partial class App : Application
         {
             if (owner is { WindowState: WindowState.Minimized })
                 owner.WindowState = WindowState.Normal;
-            var confirmed = owner is null ? new ExitAppDialog(null).ShowDialog() == true : owner.ShowExitConfirmation();
+            var title = Text("ExitKeep");
+            var question = Text("ExitQuestion");
+            var confirmed = owner is null
+                ? new ConfirmationDialog(null, title, question, title).ShowDialog() == true
+                : owner.ShowConfirmation(title, question, title);
             if (confirmed && !IsExiting)
                 ExitKeepingAlbums();
         }
@@ -270,23 +313,28 @@ public partial class App : Application
     private void SaveNow()
     {
         _saveTimer.Stop();
-        if (!_dirty)
-            return;
+        if (_dirty)
+            TrySave(_library);
+    }
 
+    private bool TrySave(LibraryState state, Window? owner = null)
+    {
         try
         {
-            _store?.Save(_library);
+            _store?.Save(state);
             _dirty = false;
             _lastSaveError = null;
+            return true;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or InvalidDataException)
         {
             if (_lastSaveError == error.Message)
-                return;
+                return false;
             _lastSaveError = error.Message;
-            var owner = _windows.Values.FirstOrDefault(window => window.IsVisible);
+            owner ??= _windows.Values.FirstOrDefault(window => window.IsVisible);
             if (owner is not null && !IsExiting)
                 MessageBox.Show(owner, Text("SaveFailed") + "\n" + error.Message, Text("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
         }
     }
 

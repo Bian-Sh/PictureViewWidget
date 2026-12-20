@@ -4,16 +4,17 @@
       Version="$(ProductVersion)" UpgradeCode="16B8D925-6D90-44A2-BB8B-C8E26D8A6D03" Scope="perMachine">
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装较新版本的看图挂件。" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
-    <Icon Id="WidgetIcon.exe" SourceFile="!(bindpath.Publish)\PictureViewWidget.exe" />
+    <!-- 保留文件组件的快捷方式注册，让安装器实际创建直接指向程序的普通链接。 -->
+    <Property Id="DISABLEADVTSHORTCUTS" Value="1" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="PictureViewWidget">
         <Component Id="Widget" Guid="*">
           <File Id="WidgetExe" Source="!(bindpath.Publish)\PictureViewWidget.exe" KeyPath="yes">
             <Shortcut Id="WidgetStartMenu" Directory="ProgramMenuFolder" Name="PictureViewWidget"
-                Advertise="yes" Icon="WidgetIcon.exe" IconIndex="0" WorkingDirectory="INSTALLFOLDER" />
+                Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
             <Shortcut Id="WidgetDesktop" Directory="DesktopFolder" Name="PictureViewWidget"
-                Advertise="yes" Icon="WidgetIcon.exe" IconIndex="0" WorkingDirectory="INSTALLFOLDER" />
+                Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
           </File>
         </Component>
       </Directory>

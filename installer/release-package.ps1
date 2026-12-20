@@ -62,18 +62,31 @@ while ($row = $query.Fetch()) {
 $query.Close()
 foreach ($name in @('PictureViewWidget.exe', 'PictureViewWidget.dll', 'PictureViewWidget.runtimeconfig.json',
         'coreclr.dll', 'hostfxr.dll', 'PresentationFramework.dll', 'Magick.Native-Q8-x64.dll',
+        'Microsoft.Data.Sqlite.dll', 'SQLitePCLRaw.core.dll', 'e_sqlite3.dll',
         'Magick.NET-Notice.txt', 'dotnet-THIRD-PARTY-NOTICES.txt')) {
     if (!$names.Contains($name)) { throw "MSI 缺少自包含多文件发布所需的 $name。" }
 }
 
-$query = $database.OpenView('SELECT `Directory_`, `Component_`, `Target`, `Icon_`, `WkDir` FROM `Shortcut` WHERE `Shortcut` = ''WidgetDesktop''')
+$query = $database.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''DISABLEADVTSHORTCUTS''')
 $null = $query.Execute()
-$desktopShortcut = $query.Fetch()
+$shortcutMode = $query.Fetch()
 $query.Close()
-if (!$desktopShortcut -or $desktopShortcut.StringData(1) -cne 'DesktopFolder' -or
-        $desktopShortcut.StringData(2) -cne 'Widget' -or $desktopShortcut.StringData(3) -cne 'Product' -or
-        $desktopShortcut.StringData(4) -cne 'WidgetIcon.exe' -or $desktopShortcut.StringData(5) -cne 'INSTALLFOLDER') {
-    throw 'MSI 缺少指向看图挂件、使用应用图标的桌面快捷方式。'
+if (!$shortcutMode -or $shortcutMode.StringData(1) -cne '1') { throw 'MSI 必须安装普通快捷方式。' }
+
+$query = $database.OpenView('SELECT `Shortcut`, `Directory_`, `Component_`, `Target`, `Icon_`, `WkDir` FROM `Shortcut`')
+$null = $query.Execute()
+$expectedShortcuts = @{ WidgetDesktop = 'DesktopFolder'; WidgetStartMenu = 'ProgramMenuFolder' }
+while ($row = $query.Fetch()) {
+    $shortcut = $row.StringData(1)
+    if ($expectedShortcuts.ContainsKey($shortcut) -and $row.StringData(2) -ceq $expectedShortcuts[$shortcut] -and
+        $row.StringData(3) -ceq 'Widget' -and $row.StringData(4) -ceq 'Product' -and
+        [string]::IsNullOrEmpty($row.StringData(5)) -and $row.StringData(6) -ceq 'INSTALLFOLDER') {
+        $expectedShortcuts.Remove($shortcut)
+    }
+}
+$query.Close()
+if ($expectedShortcuts.Count -ne 0) {
+    throw "MSI 缺少直接启动看图挂件、沿用程序内嵌图标的快捷方式：$($expectedShortcuts.Keys -join '、')。"
 }
 
 $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

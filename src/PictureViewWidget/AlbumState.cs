@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 
 namespace PictureViewWidget;
 
@@ -10,9 +9,39 @@ internal sealed class LibraryState
     public string Language { get; set; } = UiText.DefaultLanguage;
 }
 
+internal enum AlbumSizeMode { Picture = 0, Square = 1, Landscape = 2, Portrait = 3, Custom = 4 }
+
+internal readonly record struct AlbumDimensions(double Width, double Height)
+{
+    public const double MinWidth = 240;
+    public const double MinHeight = 152;
+    public const int MaxDimension = 7680;
+    public static AlbumDimensions Default => new(480, 320);
+
+    public AlbumDimensions Normalize() => new(
+        double.IsFinite(Width) ? Math.Clamp(Width, MinWidth, MaxDimension) : Default.Width,
+        double.IsFinite(Height) ? Math.Clamp(Height, MinHeight, MaxDimension) : Default.Height);
+}
+
+internal readonly record struct AlbumLayout(AlbumSizeMode Mode, AlbumDimensions Dimensions)
+{
+    public bool FillsCanvas => Mode != AlbumSizeMode.Picture;
+    public double? LockedRatio => Mode switch
+    {
+        AlbumSizeMode.Square => 1,
+        AlbumSizeMode.Landscape => 16d / 9,
+        AlbumSizeMode.Portrait => 9d / 16,
+        _ => null
+    };
+}
+
+internal readonly record struct PhotoViewKey(AlbumSizeMode Mode, string File);
+
 internal sealed class AlbumState
 {
     internal const int MaxCornerRadius = 32;
+    private readonly Dictionary<PhotoViewKey, ViewState> _views = [];
+    private readonly HashSet<PhotoViewKey> _changedViews = [];
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public string? Folder { get; set; }
@@ -20,113 +49,80 @@ internal sealed class AlbumState
     public bool Play { get; set; } = true;
     public int Seconds { get; set; } = 5;
     public HashSet<string> Excluded { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-    public Dictionary<string, ViewState> Views { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public AlbumSizeMode SizeMode { get; set; }
+    public Dictionary<AlbumSizeMode, AlbumDimensions> Sizes { get; set; } = [];
     public bool IsOpen { get; set; } = true;
     public bool AlwaysOnTop { get; set; }
     public bool AlwaysOnTopInFullscreen { get; set; }
     public int CornerRadius { get; set => field = Math.Clamp(value, 0, MaxCornerRadius); }
-    public double Width { get; set; } = 480;
     public ScreenAnchor? Anchor { get; set; }
     public string? CurrentFile { get; set; }
 
     internal bool HasSource => !string.IsNullOrWhiteSpace(Folder);
+    internal AlbumLayout Layout => new(SizeMode, Sizes.GetValueOrDefault(SizeMode, AlbumDimensions.Default));
+    internal IReadOnlyDictionary<PhotoViewKey, ViewState> Views => _views;
+    internal IReadOnlySet<PhotoViewKey> ChangedViews => _changedViews;
+    internal bool ViewsCleared { get; private set; }
 
     public string DisplayName(string emptyName) => string.IsNullOrEmpty(Folder) ? emptyName :
         Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
 
-    public ViewState GetView(string? file) => file is not null && Views.TryGetValue(file, out var view) ? view : ViewState.Fit;
+    public ViewState GetView(string? file, AlbumSizeMode? mode = null) =>
+        file is not null && _views.TryGetValue(Key(mode ?? SizeMode, file), out var view) ? view : ViewState.Fit;
 
     public void SaveView(string? file, ViewState view)
     {
         if (file is null)
             return;
+        var key = Key(SizeMode, file);
+        if (_views.GetValueOrDefault(key, ViewState.Fit) == view)
+            return;
         if (view == ViewState.Fit)
-            Views.Remove(file);
+            _views.Remove(key);
         else
-            Views[file] = view;
+            _views[key] = view;
+        _changedViews.Add(key);
+    }
+
+    internal void RestoreView(AlbumSizeMode mode, string file, ViewState view)
+    {
+        if (view != ViewState.Fit)
+            _views[Key(mode, file)] = view;
+    }
+
+    internal void AcceptViewChanges()
+    {
+        _changedViews.Clear();
+        ViewsCleared = false;
+    }
+
+    internal void Normalize()
+    {
+        Excluded = new(Excluded ?? [], StringComparer.OrdinalIgnoreCase);
+        Sizes = (Sizes ?? []).Where(size => Enum.IsDefined(size.Key))
+            .ToDictionary(size => size.Key, size => size.Value.Normalize());
+        if (!Enum.IsDefined(SizeMode))
+            SizeMode = AlbumSizeMode.Picture;
+        if (Anchor is { } anchor && (!double.IsFinite(anchor.X) || !double.IsFinite(anchor.Y)))
+            Anchor = null;
+        Seconds = Math.Clamp(Seconds, 1, 3600);
     }
 
     public void SetSource(string? folder, bool recursive, IEnumerable<string> excluded)
     {
         if (!string.Equals(Folder, folder, StringComparison.OrdinalIgnoreCase))
         {
-            Views.Clear();
+            _views.Clear();
+            _changedViews.Clear();
+            ViewsCleared = true;
             CurrentFile = null;
         }
         Folder = folder;
         Recursive = recursive;
         Excluded = new HashSet<string>(excluded, StringComparer.OrdinalIgnoreCase);
     }
+
+    private static PhotoViewKey Key(AlbumSizeMode mode, string file) => new(mode, file.ToUpperInvariant());
 }
 
 internal readonly record struct ScreenAnchor(double X, double Y);
-
-internal sealed class LibraryStore(string directory)
-{
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-    private string FilePath => Path.Combine(directory, "albums.json");
-
-    public LibraryState Load() => Load(out _);
-
-    public LibraryState Load(out bool hasSavedState)
-    {
-        var state = Read(FilePath) ?? Read(FilePath + ".bak");
-        hasSavedState = state is not null;
-        return state is null ? new LibraryState() : ConfiguredOnly(state);
-    }
-
-    public void Save(LibraryState state)
-    {
-        Directory.CreateDirectory(directory);
-        var temporary = FilePath + ".tmp";
-        using (var file = File.Create(temporary))
-        {
-            JsonSerializer.Serialize(file, ConfiguredOnly(state), Json);
-            file.Flush(flushToDisk: true);
-        }
-        if (File.Exists(FilePath) && Read(FilePath) is not null)
-        {
-            File.Copy(FilePath, FilePath + ".bak.tmp", overwrite: true);
-            File.Move(FilePath + ".bak.tmp", FilePath + ".bak", overwrite: true);
-        }
-        File.Move(temporary, FilePath, overwrite: true);
-    }
-
-    private static LibraryState ConfiguredOnly(LibraryState state)
-    {
-        var albums = state.Albums.Where(album => album.HasSource).ToList();
-        return new LibraryState
-        {
-            Albums = albums,
-            LastAlbum = albums.Any(album => album.Id == state.LastAlbum) ? state.LastAlbum : null,
-            Language = state.Language
-        };
-    }
-
-    private static LibraryState? Read(string path)
-    {
-        try
-        {
-            using var stream = File.OpenRead(path);
-            var library = JsonSerializer.Deserialize<LibraryState>(stream, Json);
-            if (library?.Albums is null)
-                return null;
-
-            foreach (var album in library.Albums)
-            {
-                album.Excluded = new(album.Excluded ?? [], StringComparer.OrdinalIgnoreCase);
-                var views = new Dictionary<string, ViewState>(StringComparer.OrdinalIgnoreCase);
-                foreach (var (file, view) in album.Views ?? [])
-                    views[file] = view;
-                album.Views = views;
-                album.Width = double.IsFinite(album.Width) ? Math.Clamp(album.Width, 240, 7680) : 480;
-                album.Seconds = Math.Clamp(album.Seconds, 1, 3600);
-            }
-            return library;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
-}

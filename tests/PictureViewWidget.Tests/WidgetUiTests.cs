@@ -39,8 +39,10 @@ public sealed class WidgetUiTests
             IsOpen = false,
             Anchor = new ScreenAnchor(300, 450)
         };
+        var removable = new AlbumState { Folder = folder, Play = false, IsOpen = false, SizeMode = AlbumSizeMode.Square };
+        removable.SaveView("01.webp", new ViewState(2, .4, .6));
         var store = new LibraryStore(profile);
-        store.Save(new LibraryState { Albums = [album, other], LastAlbum = album.Id });
+        store.Save(new LibraryState { Albums = [album, other, removable], LastAlbum = album.Id });
 
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -76,6 +78,7 @@ public sealed class WidgetUiTests
                         restoring.UpdateLayout();
                         Capture(restoring.WidgetRoot, "album-loading.png");
 
+                        await CheckWidgetRemoval(app, store, removable.Id, album.Id, Path.Combine(folder, "01.webp"));
                         app.OpenAlbum(Assert.Single(app.SavedAlbums, entry => entry.Id == other.Id), activate: false);
                         app.NewAlbum(activate: false);
                         var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
@@ -92,7 +95,7 @@ public sealed class WidgetUiTests
                         Assert.All(exiting, window => Assert.True(window.IsVisible));
                         exitDeadline.Start();
                         await AnswerExit(app, Assert.IsType<WidgetWindow>(app.PreferredWidget), trayExit.PerformClick,
-                            prompt => prompt.ExitButton, capture: true);
+                            prompt => prompt.ConfirmButton, capture: true);
                     }
                     catch (Exception error)
                     {
@@ -127,6 +130,45 @@ public sealed class WidgetUiTests
         if (Path.GetDirectoryName(Path.GetFullPath(directory)) == parent &&
             (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
             Directory.Delete(directory, recursive: true);
+    }
+
+    private static async Task CheckWidgetRemoval(App app, LibraryStore store, Guid removedId, Guid keptId, string photo)
+    {
+        var existing = app.Windows.OfType<WidgetWindow>().ToArray();
+        app.NewAlbum(activate: false);
+        var blank = Assert.Single(app.Windows.OfType<WidgetWindow>().Except(existing));
+        Assert.Single(ReadContextMenu(blank).OfType<MenuItem>(), item => Equals(item.Header, "移除此挂件"))
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.False(blank.IsVisible);
+        Assert.Equal(existing, app.Windows.OfType<WidgetWindow>());
+
+        var album = Assert.Single(app.SavedAlbums, entry => entry.Id == removedId);
+        app.OpenAlbum(album, activate: false);
+        var widget = Assert.Single(app.Windows.OfType<WidgetWindow>().Except(existing));
+        app.MarkActive(album);
+        var photoBefore = File.ReadAllBytes(photo);
+        void Remove() => Assert.Single(ReadContextMenu(widget).OfType<MenuItem>(), item => Equals(item.Header, "移除此挂件…"))
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        await AnswerConfirmation(app, widget, Remove, "移除此挂件", dialog =>
+        {
+            Assert.Contains("photos", dialog.Question.Text);
+            Assert.Contains("不会删除原始照片或文件夹", dialog.Question.Text);
+            return dialog.CancelButton;
+        });
+        Assert.True(widget.IsVisible);
+        Assert.Contains(store.Load().Albums, entry => entry.Id == removedId);
+
+        await AnswerConfirmation(app, widget, Remove, "移除此挂件", dialog => dialog.ConfirmButton, "remove-widget-dialog.png");
+        Assert.False(widget.IsVisible);
+        Assert.Equal(existing, app.Windows.OfType<WidgetWindow>());
+        Assert.DoesNotContain(app.SavedAlbums, entry => entry.Id == removedId);
+        var saved = store.Load();
+        Assert.DoesNotContain(saved.Albums, entry => entry.Id == removedId);
+        Assert.Contains(saved.Albums, entry => entry.Id == keptId);
+        Assert.NotEqual(removedId, saved.LastAlbum);
+        Assert.Equal(photoBefore, File.ReadAllBytes(photo));
+        app.MarkActive(Assert.Single(app.SavedAlbums, entry => entry.Id == keptId));
     }
 
     private static async Task ExerciseWindows(App app, LibraryStore store, Guid albumId)
@@ -239,7 +281,8 @@ public sealed class WidgetUiTests
         Assert.Equal("01.webp", Picture(viewer));
         await WaitUntil(() => Picture(viewer) == "02.png");
         var (workArea, dpi) = WindowPlacement.WorkArea(anchor);
-        var fittedPortrait = WindowPlacement.Fit(new Size(480, 720), enlarged.Width / dpi, anchor, workArea, dpi);
+        var fittedPortrait = WindowPlacement.Fit(new Size(480, 720), new(AlbumSizeMode.Picture, new(enlarged.Width / dpi, 320)),
+            anchor, workArea, dpi);
         AssertAnchor(WindowPlacement.Anchor(fittedPortrait, dpi), viewer);
         Assert.Equal(enlarged.Width, Bounds(viewer).Width);
         Assert.Equal("默认色卡", Picture(placeholder));
@@ -253,6 +296,7 @@ public sealed class WidgetUiTests
         AssertAnchor(anchor, viewer);
         Assert.True(CanvasWidth(viewer) > viewer.Surface.ActualWidth);
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
+        await CheckWindowSizeModes(viewer, store, albumId, source);
 
         app.SetLanguage("en");
         var album = app.SavedAlbums.Single(item => item.Id == albumId);
@@ -414,6 +458,190 @@ public sealed class WidgetUiTests
         surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, true, 40d, 40d]));
         surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, false, 40d, 40d]));
         return surface.ContextMenu.Items;
+    }
+
+    private static async Task CheckWindowSizeModes(WidgetWindow viewer, LibraryStore store, Guid albumId, PresentationSource source)
+    {
+        var originalSize = Bounds(viewer).Size;
+        var originalView = store.Load().Albums.Single(album => album.Id == albumId).GetView("01.webp");
+        MenuItem[] Choices() => Assert.Single(ReadContextMenu(viewer).OfType<MenuItem>(), item => Equals(item.Header, "窗口尺寸"))
+            .Items.Cast<MenuItem>().ToArray();
+        void Select(string name)
+        {
+            Assert.Single(Choices(), item => Equals(item.Header, name)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            viewer.UpdateLayout();
+            Assert.Equal(name, Assert.Single(Choices(), item => item.IsChecked).Header);
+        }
+        void Navigate(Key key) => viewer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        async Task EditCustom(Func<CustomSizeDialog, Task> exercise)
+        {
+            var item = Assert.Single(Choices(), item => Equals(item.Header, "自定义…"));
+            var check = viewer.Dispatcher.InvokeAsync(async () =>
+            {
+                var dialog = Assert.Single(viewer.OwnedWindows.OfType<CustomSizeDialog>(), candidate => candidate.IsVisible);
+                try { await exercise(dialog); }
+                finally { if (dialog.IsVisible) dialog.Close(); }
+            }, DispatcherPriority.ApplicationIdle);
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await check.Task.Unwrap();
+            viewer.UpdateLayout();
+        }
+
+        Assert.Equal(5, Choices().Length);
+        Select("正方形 (1:1)");
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight), 0, 1.5);
+        Select("横屏 (16:9)");
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight * 16 / 9), 0, 1.5);
+        Select("竖屏 (9:16)");
+        var portraitBounds = Bounds(viewer);
+        var portraitSize = portraitBounds.Size;
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight * 9 / 16), 0, 1.5);
+        Assert.True(viewer.CanvasImage.Width > viewer.Surface.ActualWidth);
+
+        var cornerPixel = new byte[4];
+        Render(viewer.Surface).CopyPixels(new Int32Rect(4, 4, 1, 1), cornerPixel, 4, 0);
+        Assert.True(cornerPixel[1] > cornerPixel[0] + 40 && cornerPixel[1] > cornerPixel[2] + 40);
+        Capture(viewer.WidgetRoot, "window-mode-portrait-fill.png");
+        Wheel(viewer.ImageCanvas, 120);
+        var portraitZoomed = viewer.CanvasImage.Width;
+
+        Navigate(Key.Right);
+        await WaitUntil(() => Picture(viewer) == "02.png");
+        Assert.Equal(portraitSize, Bounds(viewer).Size);
+        Navigate(Key.Left);
+        await WaitUntil(() => Picture(viewer) == "01.webp");
+        Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
+
+        var portraitCanvas = viewer.Surface.RenderSize;
+        viewer.BeginImageDrag(new Point(52, 64), select: false);
+        await EditCustom(async dialog =>
+        {
+            Assert.InRange(Math.Abs(dialog.Value.Width - portraitCanvas.Width), 0, 1);
+            Assert.InRange(Math.Abs(dialog.Value.Height - portraitCanvas.Height), 0, 1);
+            Assert.True(dialog.SaveButton.IsEnabled);
+            dialog.WidthInput.Text = "365";
+            dialog.HeightInput.Text = "285";
+            viewer.UpdateLayout();
+            Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - 365), 0, 1.5);
+            Assert.InRange(Math.Abs(viewer.Surface.ActualHeight - 285), 0, 1.5);
+            CheckSizeInputDragging(dialog, viewer);
+            var preview = Bounds(viewer);
+
+            dialog.WidthInput.Text = "";
+            Assert.False(dialog.SaveButton.IsEnabled);
+            Assert.NotEmpty(dialog.RangeError.Text);
+            Assert.Equal(preview, Bounds(viewer));
+            dialog.WidthInput.Text = "365";
+            dialog.HeightInput.Text = "99999";
+            Assert.False(dialog.SaveButton.IsEnabled);
+            Assert.Equal(preview, Bounds(viewer));
+            dialog.HeightInput.Text = "285";
+            Assert.True(dialog.SaveButton.IsEnabled);
+            Assert.Empty(dialog.RangeError.Text);
+            Capture((FrameworkElement)dialog.Content, "custom-size-editor.png", dialog.Background);
+            Capture(viewer.WidgetRoot, "custom-size-live-preview.png");
+
+            await Task.Delay(400);
+            var saved = store.Load().Albums.Single(album => album.Id == albumId);
+            Assert.Equal(AlbumSizeMode.Portrait, saved.SizeMode);
+            Assert.False(saved.Sizes.ContainsKey(AlbumSizeMode.Custom));
+            dialog.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        });
+        Assert.Equal(portraitBounds, Bounds(viewer));
+        Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
+        Assert.Equal("竖屏 (9:16)", Assert.Single(Choices(), item => item.IsChecked).Header);
+
+        await EditCustom(dialog =>
+        {
+            dialog.WidthInput.Text = "365";
+            dialog.HeightInput.Text = "285";
+            dialog.SaveButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return Task.CompletedTask;
+        });
+        Assert.Equal("自定义…", Assert.Single(Choices(), item => item.IsChecked).Header);
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - 365), 0, 1.5);
+        Assert.InRange(Math.Abs(viewer.Surface.ActualHeight - 285), 0, 1.5);
+        var custom = Bounds(viewer);
+        Assert.True(viewer.BeginResize(custom.BottomRight));
+        viewer.ResizeTo(custom.BottomRight + new Vector(0, -48));
+        viewer.EndResize();
+        var resized = Bounds(viewer).Size;
+        Assert.Equal(custom.Width, resized.Width);
+        Assert.True(resized.Height < custom.Height);
+        Select("竖屏 (9:16)");
+        Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
+        Assert.Equal(portraitSize, Bounds(viewer).Size);
+        await EditCustom(dialog =>
+        {
+            Assert.Equal(resized, Bounds(viewer).Size);
+            dialog.HeightInput.Text = "306";
+            dialog.Close();
+            return Task.CompletedTask;
+        });
+        Assert.Equal(portraitSize, Bounds(viewer).Size);
+        Select("图片驱动");
+        Assert.Equal(originalSize, Bounds(viewer).Size);
+        await WaitUntil(() =>
+        {
+            var album = store.Load().Albums.Single(item => item.Id == albumId);
+            var pictureSaved = album.GetView("01.webp");
+            album.SizeMode = AlbumSizeMode.Custom;
+            var customSaved = album.GetView("01.webp");
+            var customDimensions = album.Layout.Dimensions;
+            album.SizeMode = AlbumSizeMode.Portrait;
+            var dpi = VisualTreeHelper.GetDpi(viewer).DpiScaleY;
+            return pictureSaved == originalView && customSaved == ViewState.Fit && customDimensions.Width == resized.Width / dpi &&
+                customDimensions.Height == resized.Height / dpi - WindowPlacement.DockHeight &&
+                album.GetView("01.webp").Zoom > 1 && album.GetView("02.png") == ViewState.Fit;
+        });
+    }
+
+    private static void CheckSizeInputDragging(CustomSizeDialog dialog, WidgetWindow viewer)
+    {
+        var width = dialog.WidthInput;
+        var height = dialog.HeightInput;
+        width.BeginScrub(100);
+        width.ScrubTo(100);
+        Assert.False(width.EndScrub());
+        Assert.Equal(new AlbumDimensions(365, 285), dialog.Value);
+
+        var step = Math.Max(24, (int)SystemParameters.MinimumHorizontalDragDistance + 1);
+        width.BeginScrub(100);
+        width.ScrubTo(100 + step);
+        Assert.Equal(Math.Min(width.Maximum, 365 + step), dialog.Value.Width);
+        viewer.UpdateLayout();
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - dialog.Value.Width), 0, 1.5);
+        width.ScrubTo(-10000);
+        Assert.Equal(width.Minimum, dialog.Value.Width);
+        Assert.True(dialog.SaveButton.IsEnabled);
+        width.ScrubTo(-9990);
+        Assert.Equal(Math.Min(width.Maximum, width.Minimum + 10), dialog.Value.Width);
+        Assert.True(width.EndScrub());
+
+        height.BeginScrub(100);
+        height.ScrubTo(100 - step);
+        Assert.Equal(Math.Max(height.Minimum, 285 - step), dialog.Value.Height);
+        height.ScrubTo(10000);
+        Assert.Equal(height.Maximum, dialog.Value.Height);
+        height.ScrubTo(9990);
+        Assert.Equal(Math.Max(height.Minimum, height.Maximum - 10), dialog.Value.Height);
+        Assert.True(height.EndScrub());
+
+        var negativeKey = new TextCompositionEventArgs(Keyboard.PrimaryDevice,
+            new TextComposition(InputManager.Current, width, "-")) { RoutedEvent = TextCompositionManager.PreviewTextInputEvent };
+        width.RaiseEvent(negativeKey);
+        Assert.True(negativeKey.Handled);
+        var negativePaste = new DataObjectPastingEventArgs(new DataObject(DataFormats.UnicodeText, "-20"), false, DataFormats.UnicodeText)
+        { RoutedEvent = DataObject.PastingEvent };
+        height.RaiseEvent(negativePaste);
+        Assert.True(negativePaste.CommandCancelled);
+        Assert.True(width.TryRead(out var readWidth) && readWidth > 0);
+        Assert.True(height.TryRead(out var readHeight) && readHeight > 0);
+
+        width.Text = "365";
+        height.Text = "285";
+        viewer.UpdateLayout();
     }
 
     private static async Task CheckCornerRounding(WidgetWindow widget, WidgetWindow other)
@@ -842,13 +1070,17 @@ public sealed class WidgetUiTests
         return pixel[3];
     }
 
-    private static async Task AnswerExit(App app, WidgetWindow? view, Action request, Func<ExitAppDialog, Button> choose, bool capture = false)
+    private static Task AnswerExit(App app, WidgetWindow? view, Action request, Func<ConfirmationDialog, Button> choose, bool capture = false) =>
+        AnswerConfirmation(app, view, request, "退出应用", choose, capture ? "08-exit-dialog.png" : null);
+
+    private static async Task AnswerConfirmation(App app, WidgetWindow? view, Action request, string title,
+        Func<ConfirmationDialog, Button> choose, string? capture = null)
     {
         var click = app.Dispatcher.InvokeAsync(request);
-        await WaitUntil(() => app.Windows.OfType<ExitAppDialog>().Any(window => window.IsVisible));
-        var dialog = Assert.Single(app.Windows.OfType<ExitAppDialog>());
+        await WaitUntil(() => app.Windows.OfType<ConfirmationDialog>().Any(window => window.IsVisible));
+        var dialog = Assert.Single(app.Windows.OfType<ConfirmationDialog>());
         Assert.Same(view, dialog.Owner);
-        Assert.Equal("退出应用", dialog.Title);
+        Assert.Equal(title, dialog.Title);
         Assert.False(dialog.ShowInTaskbar);
         Assert.True(dialog.CancelButton.IsDefault);
         Assert.Same(dialog.CancelButton, FocusManager.GetFocusedElement(dialog));
@@ -863,10 +1095,10 @@ public sealed class WidgetUiTests
             var left = Math.Clamp(center.X - prompt.Width / 2, work.Left, Math.Max(work.Left, work.Right - prompt.Width));
             var top = Math.Clamp(center.Y - prompt.Height / 2, work.Top, Math.Max(work.Top, work.Bottom - prompt.Height));
             Assert.True(Math.Abs(prompt.Left - left) <= 1 && Math.Abs(prompt.Top - top) <= 1,
-                $"退出确认框未在工作区内相对挂件居中：挂件 {owner}，确认框 {prompt}，工作区 {work}。");
+                $"确认框未在工作区内相对挂件居中：挂件 {owner}，确认框 {prompt}，工作区 {work}。");
         }
-        if (capture)
-            Capture((FrameworkElement)dialog.Content, "08-exit-dialog.png", dialog.Background);
+        if (capture is not null)
+            Capture((FrameworkElement)dialog.Content, capture, dialog.Background);
         choose(dialog).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await click.Task;
         Assert.False(dialog.IsVisible);

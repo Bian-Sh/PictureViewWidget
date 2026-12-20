@@ -17,6 +17,9 @@
   <data name="ResizeCanvas" xml:space="preserve"><value>Drag to resize the widget</value></data>
   <data name="GripName" xml:space="preserve"><value>Widget handle</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>Close this widget</value></data>
+  <data name="RemoveWidget" xml:space="preserve"><value>Remove this widget</value></data>
+  <data name="RemoveWidgetQuestion" xml:space="preserve"><value>Remove the “{0}” widget, its album settings, and saved crops? The original photos and folders will not be deleted.</value></data>
+  <data name="RemoveWidgetConfirm" xml:space="preserve"><value>Remove widget</value></data>
   <data name="ExitQuestion" xml:space="preserve"><value>Quit the app?&#10;All widgets will close. Your configured albums will be kept.</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>Album settings</value></data>
   <data name="ShowWidget" xml:space="preserve"><value>Show widget</value></data>
@@ -31,6 +34,18 @@
   <data name="ExcludeCurrentImage" xml:space="preserve"><value>Exclude current image</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>Quit</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
+  <data name="SizeModeMenu" xml:space="preserve"><value>Window size</value></data>
+  <data name="SizeModePicture" xml:space="preserve"><value>Follow image</value></data>
+  <data name="SizeModeSquare" xml:space="preserve"><value>Square (1:1)</value></data>
+  <data name="SizeModeLandscape" xml:space="preserve"><value>Landscape (16:9)</value></data>
+  <data name="SizeModePortrait" xml:space="preserve"><value>Portrait (9:16)</value></data>
+  <data name="SizeModeCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="CustomSizeTitle" xml:space="preserve"><value>Custom window size</value></data>
+  <data name="CustomSizeWidth" xml:space="preserve"><value>Canvas width (DIP)</value></data>
+  <data name="CustomSizeHeight" xml:space="preserve"><value>Canvas height (DIP)</value></data>
+  <data name="CustomSizeScrubHint" xml:space="preserve"><value>Drag left or right to adjust, or click to type</value></data>
+  <data name="CustomSizeWidthRange" xml:space="preserve"><value>Enter a whole width from {0} to {1} DIP.</value></data>
+  <data name="CustomSizeHeightRange" xml:space="preserve"><value>Enter a whole height from {0} to {1} DIP.</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>Appearance</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>Square corners</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>Small rounded corners</value></data>
@@ -49,7 +64,7 @@
   <data name="ThumbnailColumn" xml:space="preserve"><value>Thumbnail</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>File name</value></data>
   <data name="CropColumn" xml:space="preserve"><value>Crop</value></data>
-  <data name="CropDetail" xml:space="preserve"><value>Shown at {0}; fit at {1}&#10;Source: origin {2:0}, {3:0}; size {4:0} × {5:0} px&#10;Canvas {6:0} × {7:0} DIP; saved center {8:P0}, {9:P0}</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>Shown at {0}; default scale {1}&#10;Source: origin {2:0}, {3:0}; size {4:0} × {5:0} px&#10;Canvas {6:0} × {7:0} DIP; saved center {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>Select rows</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>{0} selected</value></data>
   <data name="SelectAllFiles" xml:space="preserve"><value>Select all</value></data>
@@ -80,5 +95,6 @@
   <data name="CannotOpen" xml:space="preserve"><value>Can't open</value></data>
   <data name="LoadingPreview" xml:space="preserve"><value>Loading preview…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Could not save the album settings.</value></data>
+  <data name="LoadFailed" xml:space="preserve"><value>Could not read the album settings. Existing files were not overwritten.</value></data>
   <data name="NoExePath" xml:space="preserve"><value>Could not find the application path.</value></data>
 </root>

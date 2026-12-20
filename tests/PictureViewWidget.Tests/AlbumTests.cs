@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using ImageMagick;
+using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 
 namespace PictureViewWidget.Tests;
@@ -59,8 +60,9 @@ public sealed class AlbumTests
     {
         using var workspace = new TempFolder();
         var store = new LibraryStore(workspace.Path);
-        var first = new AlbumState { Folder = workspace.Path, Recursive = true, Width = 540, Seconds = 13,
+        var first = new AlbumState { Folder = workspace.Path, Recursive = true, Seconds = 13,
             Anchor = new ScreenAnchor(-960, 325), CurrentFile = "A.webp", AlwaysOnTop = true, AlwaysOnTopInFullscreen = true };
+        first.Sizes[AlbumSizeMode.Picture] = new(540, 320);
         var second = new AlbumState { Folder = workspace.Path, Play = false, IsOpen = false };
         var view = new ViewState(3.2, .45, .61);
         first.SaveView("A.webp", view);
@@ -72,7 +74,8 @@ public sealed class AlbumTests
         Assert.Equal("ja", persisted.Language);
         Assert.Equal(view, persisted.Albums[0].GetView("a.WEBP"));
         Assert.Equal(new ScreenAnchor(-960, 325), persisted.Albums[0].Anchor);
-        Assert.Equal(540, persisted.Albums[0].Width);
+        Assert.Equal(540, persisted.Albums[0].Layout.Dimensions.Width);
+        Assert.Equal("A.webp", persisted.Albums[0].CurrentFile);
         Assert.Equal(13, persisted.Albums[0].Seconds);
         Assert.True(persisted.Albums[0].Recursive);
         Assert.True(persisted.Albums[0].IsOpen);
@@ -112,17 +115,19 @@ public sealed class AlbumTests
         var state = new LibraryState { Albums = [draft, configured], LastAlbum = draft.Id, Language = "ja" };
         var path = Path.Combine(workspace.Path, "albums.json");
 
+        var legacy = JsonSerializer.Serialize(state);
+        File.WriteAllText(path, legacy);
+        var migrated = store.Load();
+        Assert.Equal(configured.Id, Assert.Single(migrated.Albums).Id);
+        Assert.Null(migrated.LastAlbum);
+
         store.Save(state);
-        var written = JsonSerializer.Deserialize<LibraryState>(File.ReadAllText(path))!;
+        var written = store.Load();
         Assert.Equal(2, state.Albums.Count);
         Assert.Equal(configured.Id, Assert.Single(written.Albums).Id);
         Assert.Null(written.LastAlbum);
         Assert.Equal("ja", written.Language);
-
-        File.WriteAllText(path, JsonSerializer.Serialize(state));
-        var restored = store.Load();
-        Assert.Equal(configured.Id, Assert.Single(restored.Albums).Id);
-        Assert.Null(restored.LastAlbum);
+        Assert.Equal(legacy, File.ReadAllText(path));
     }
 
     [Theory]
@@ -138,22 +143,148 @@ public sealed class AlbumTests
         var store = new LibraryStore(workspace.Path);
         store.Save(store.Load());
 
-        using var saved = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(expected, saved.RootElement.GetProperty("Albums")[0].GetProperty("CornerRadius").GetInt32());
+        Assert.Equal(expected, Assert.Single(store.Load().Albums).CornerRadius);
     }
 
     [Fact]
-    public void StoreKeepsLastGoodConfigurationWhenPrimaryIsUnreadable()
+    public void StoreMigratesReadableBackupOnceWithoutOverwritingIt()
     {
         using var workspace = new TempFolder();
         var store = new LibraryStore(workspace.Path);
-        var original = new AlbumState { Folder = workspace.Path, Width = 488 };
-        store.Save(new LibraryState { Albums = [original] });
-        original.Width = 600;
-        store.Save(new LibraryState { Albums = [original] });
-        File.WriteAllText(Path.Combine(workspace.Path, "albums.json"), "{");
+        var primary = Path.Combine(workspace.Path, "albums.json");
+        var backup = primary + ".bak";
+        var view = new ViewState(2, .4, .6);
+        var old = JsonSerializer.Serialize(new
+        {
+            Albums = new[] { new { Folder = workspace.Path, Width = 488, Views = new Dictionary<string, ViewState> { ["photo.png"] = view } } }
+        });
+        File.WriteAllText(backup, old);
+        File.WriteAllText(primary, "{");
 
-        Assert.Equal(488, Assert.Single(store.Load().Albums).Width);
+        var state = store.Load();
+        var album = Assert.Single(state.Albums);
+        Assert.Equal(AlbumSizeMode.Picture, album.SizeMode);
+        Assert.Equal(488, album.Layout.Dimensions.Width);
+        Assert.Equal(view, album.GetView("PHOTO.PNG"));
+        Assert.Equal("{", File.ReadAllText(primary));
+        Assert.Equal(old, File.ReadAllText(backup));
+
+        album.SizeMode = AlbumSizeMode.Custom;
+        album.Sizes[album.SizeMode] = new(600, 415);
+        Assert.Equal(ViewState.Fit, album.GetView("photo.png"));
+        store.Save(state);
+        var reopened = Assert.Single(new LibraryStore(workspace.Path).Load().Albums);
+        Assert.Equal(AlbumSizeMode.Custom, reopened.SizeMode);
+        Assert.Equal(new AlbumDimensions(600, 415), reopened.Layout.Dimensions);
+        reopened.SizeMode = AlbumSizeMode.Picture;
+        Assert.Equal(view, reopened.GetView("photo.png"));
+        Assert.Equal(488, reopened.Layout.Dimensions.Width);
+    }
+
+    [Fact]
+    public void StoreWritesOnlyDirtyViewsAndResetDoesNotAffectOtherModes()
+    {
+        using var workspace = new TempFolder();
+        var store = new LibraryStore(workspace.Path);
+        var first = new AlbumState { Folder = workspace.Path, SizeMode = AlbumSizeMode.Portrait };
+        var second = new AlbumState { Folder = workspace.Path, SizeMode = AlbumSizeMode.Portrait };
+        var portrait = new ViewState(1, .29, .5);
+        var landscape = new ViewState(1.8, .6, .5);
+        first.SaveView("ä.png", portrait);
+        first.SizeMode = AlbumSizeMode.Landscape;
+        first.SaveView("ä.png", landscape);
+        second.SaveView("ä.png", portrait);
+        store.Save(new LibraryState { Albums = [first, second] });
+
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(workspace.Path, "albums.db"), Pooling = false
+        }.ToString());
+        db.Open();
+        using var check = db.CreateCommand();
+        check.CommandText = """
+            CREATE TABLE view_edits (album_id TEXT, mode INTEGER, path TEXT);
+            CREATE TRIGGER track_view_update AFTER UPDATE ON photo_views BEGIN
+                INSERT INTO view_edits VALUES (new.album_id, new.mode, new.path);
+            END;
+            CREATE TRIGGER track_view_delete AFTER DELETE ON photo_views BEGIN
+                INSERT INTO view_edits VALUES (old.album_id, old.mode, old.path);
+            END;
+            CREATE TRIGGER track_view_insert AFTER INSERT ON photo_views BEGIN
+                INSERT INTO view_edits VALUES (new.album_id, new.mode, new.path);
+            END;
+            """;
+        check.ExecuteNonQuery();
+
+        var saved = store.Load();
+        first = saved.Albums[0];
+        Assert.Equal(landscape, first.GetView("Ä.PNG"));
+        first.Sizes[first.SizeMode] = new(620, 320);
+        first.SaveView("clean.png", ViewState.Fit);
+        store.Save(saved);
+        check.CommandText = "SELECT COUNT(*) FROM view_edits";
+        Assert.Equal(0L, check.ExecuteScalar());
+        first.SaveView("Ä.PNG", ViewState.Fit);
+        store.Save(saved);
+        Assert.Equal(1L, check.ExecuteScalar());
+
+        var reopened = store.Load();
+        Assert.Equal(ViewState.Fit, reopened.Albums[0].GetView("ä.png"));
+        reopened.Albums[0].SizeMode = AlbumSizeMode.Portrait;
+        Assert.Equal(portrait, reopened.Albums[0].GetView("ä.png"));
+        Assert.Equal(portrait, reopened.Albums[1].GetView("ä.png"));
+
+        reopened.Albums[0].SetSource(Path.Combine(workspace.Path, "different"), false, []);
+        store.Save(reopened);
+        var changed = store.Load();
+        Assert.Equal(ViewState.Fit, changed.Albums[0].GetView("ä.png"));
+        Assert.Equal(portrait, changed.Albums[1].GetView("ä.png"));
+    }
+
+    [Fact]
+    public void StorePreservesAnUnreadableDatabaseEvenWhenLegacyJsonExists()
+    {
+        using var workspace = new TempFolder();
+        var database = Path.Combine(workspace.Path, "albums.db");
+        File.WriteAllText(database, "not a database");
+        File.WriteAllText(Path.Combine(workspace.Path, "albums.json"), "{\"Albums\":[]}");
+
+        Assert.Throws<SqliteException>(() => new LibraryStore(workspace.Path).Load());
+        Assert.Equal("not a database", File.ReadAllText(database));
+    }
+
+    [Fact]
+    public void StoreRemovingOneAlbumClearsItsViewsEvenWhenAnotherAlbumUsesTheSameFolder()
+    {
+        using var workspace = new TempFolder();
+        var store = new LibraryStore(workspace.Path);
+        var first = new AlbumState { Folder = workspace.Path };
+        var second = new AlbumState { Folder = workspace.Path };
+        var keptView = new ViewState(3, .6, .5);
+        first.SaveView("photo.png", new ViewState(2, .4, .5));
+        second.SaveView("photo.png", keptView);
+        var state = new LibraryState { Albums = [first, second], LastAlbum = first.Id };
+        store.Save(state);
+
+        state.Albums.Remove(first);
+        store.Save(state);
+        var loaded = store.Load();
+        var kept = Assert.Single(loaded.Albums);
+        Assert.Equal(second.Id, kept.Id);
+        Assert.Equal(keptView, kept.GetView("photo.png"));
+        Assert.Null(loaded.LastAlbum);
+
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(workspace.Path, "albums.db"), Mode = SqliteOpenMode.ReadOnly, Pooling = false
+        }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT album_id FROM photo_views";
+        using var rows = command.ExecuteReader();
+        Assert.True(rows.Read());
+        Assert.Equal(second.Id.ToString("D"), rows.GetString(0));
+        Assert.False(rows.Read());
     }
 
     [Fact]
