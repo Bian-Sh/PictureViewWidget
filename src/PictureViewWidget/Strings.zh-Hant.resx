@@ -17,6 +17,9 @@
   <data name="ResizeCanvas" xml:space="preserve"><value>拖曳以調整小工具大小</value></data>
   <data name="GripName" xml:space="preserve"><value>小工具橫桿</value></data>
   <data name="CloseWidget" xml:space="preserve"><value>關閉這個小工具</value></data>
+  <data name="RemoveWidget" xml:space="preserve"><value>移除這個小工具</value></data>
+  <data name="RemoveWidgetQuestion" xml:space="preserve"><value>將移除「{0}」小工具及其相簿設定和相片取景。不會刪除原始相片或資料夾。</value></data>
+  <data name="RemoveWidgetConfirm" xml:space="preserve"><value>移除小工具</value></data>
   <data name="ExitQuestion" xml:space="preserve"><value>確定結束應用程式？&#10;所有小工具都會關閉，已設定的相簿會保留。</value></data>
   <data name="SettingsTitle" xml:space="preserve"><value>相簿設定</value></data>
   <data name="ShowWidget" xml:space="preserve"><value>顯示小工具</value></data>

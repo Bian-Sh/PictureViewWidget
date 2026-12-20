@@ -748,20 +748,30 @@ public partial class WidgetWindow : Window
 
     internal bool IsDialogOpen => _dialogOpen;
 
-    internal bool ShowExitConfirmation()
+    internal bool ShowConfirmation(string title, string question, string action)
     {
-        if (_closed)
+        if (_closed || _dialogOpen)
             return false;
 
         _dialogOpen = true;
         RefreshControls();
-        try { return new ExitAppDialog(this).ShowDialog() == true; }
+        try { return new ConfirmationDialog(this, title, question, action).ShowDialog() == true; }
         finally
         {
             _dialogOpen = false;
             if (!_closed && !_app.IsExiting)
                 RefreshControls();
         }
+    }
+
+    private void RemoveWidget()
+    {
+        if (_closed || _dialogOpen || ManipulatingWindow)
+            return;
+
+        if (!_album.HasSource || ShowConfirmation(_app.Text("RemoveWidget"),
+            _app.Text("RemoveWidgetQuestion", _album.DisplayName(_app.Text("EmptyAlbum"))), _app.Text("RemoveWidgetConfirm")))
+            _app.RemoveAlbum(_album);
     }
 
     private void OnMenuOpening(object sender, ContextMenuEventArgs e)
@@ -798,6 +808,8 @@ public partial class WidgetWindow : Window
             languages.Items.Add(item);
         }
         menu.Items.Add(languages);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuCommand(_app.Text("RemoveWidget") + (_album.HasSource ? "…" : ""), null, RemoveWidget));
         menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), "Ctrl+W", Close));
         menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, () => _app.ConfirmExit(this)));
     }

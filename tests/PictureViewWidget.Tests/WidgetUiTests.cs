@@ -39,8 +39,10 @@ public sealed class WidgetUiTests
             IsOpen = false,
             Anchor = new ScreenAnchor(300, 450)
         };
+        var removable = new AlbumState { Folder = folder, Play = false, IsOpen = false, SizeMode = AlbumSizeMode.Square };
+        removable.SaveView("01.webp", new ViewState(2, .4, .6));
         var store = new LibraryStore(profile);
-        store.Save(new LibraryState { Albums = [album, other], LastAlbum = album.Id });
+        store.Save(new LibraryState { Albums = [album, other, removable], LastAlbum = album.Id });
 
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -76,6 +78,7 @@ public sealed class WidgetUiTests
                         restoring.UpdateLayout();
                         Capture(restoring.WidgetRoot, "album-loading.png");
 
+                        await CheckWidgetRemoval(app, store, removable.Id, album.Id, Path.Combine(folder, "01.webp"));
                         app.OpenAlbum(Assert.Single(app.SavedAlbums, entry => entry.Id == other.Id), activate: false);
                         app.NewAlbum(activate: false);
                         var draft = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.Contains("未设置相册"));
@@ -92,7 +95,7 @@ public sealed class WidgetUiTests
                         Assert.All(exiting, window => Assert.True(window.IsVisible));
                         exitDeadline.Start();
                         await AnswerExit(app, Assert.IsType<WidgetWindow>(app.PreferredWidget), trayExit.PerformClick,
-                            prompt => prompt.ExitButton, capture: true);
+                            prompt => prompt.ConfirmButton, capture: true);
                     }
                     catch (Exception error)
                     {
@@ -127,6 +130,45 @@ public sealed class WidgetUiTests
         if (Path.GetDirectoryName(Path.GetFullPath(directory)) == parent &&
             (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
             Directory.Delete(directory, recursive: true);
+    }
+
+    private static async Task CheckWidgetRemoval(App app, LibraryStore store, Guid removedId, Guid keptId, string photo)
+    {
+        var existing = app.Windows.OfType<WidgetWindow>().ToArray();
+        app.NewAlbum(activate: false);
+        var blank = Assert.Single(app.Windows.OfType<WidgetWindow>().Except(existing));
+        Assert.Single(ReadContextMenu(blank).OfType<MenuItem>(), item => Equals(item.Header, "移除此挂件"))
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.False(blank.IsVisible);
+        Assert.Equal(existing, app.Windows.OfType<WidgetWindow>());
+
+        var album = Assert.Single(app.SavedAlbums, entry => entry.Id == removedId);
+        app.OpenAlbum(album, activate: false);
+        var widget = Assert.Single(app.Windows.OfType<WidgetWindow>().Except(existing));
+        app.MarkActive(album);
+        var photoBefore = File.ReadAllBytes(photo);
+        void Remove() => Assert.Single(ReadContextMenu(widget).OfType<MenuItem>(), item => Equals(item.Header, "移除此挂件…"))
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        await AnswerConfirmation(app, widget, Remove, "移除此挂件", dialog =>
+        {
+            Assert.Contains("photos", dialog.Question.Text);
+            Assert.Contains("不会删除原始照片或文件夹", dialog.Question.Text);
+            return dialog.CancelButton;
+        });
+        Assert.True(widget.IsVisible);
+        Assert.Contains(store.Load().Albums, entry => entry.Id == removedId);
+
+        await AnswerConfirmation(app, widget, Remove, "移除此挂件", dialog => dialog.ConfirmButton, "remove-widget-dialog.png");
+        Assert.False(widget.IsVisible);
+        Assert.Equal(existing, app.Windows.OfType<WidgetWindow>());
+        Assert.DoesNotContain(app.SavedAlbums, entry => entry.Id == removedId);
+        var saved = store.Load();
+        Assert.DoesNotContain(saved.Albums, entry => entry.Id == removedId);
+        Assert.Contains(saved.Albums, entry => entry.Id == keptId);
+        Assert.NotEqual(removedId, saved.LastAlbum);
+        Assert.Equal(photoBefore, File.ReadAllBytes(photo));
+        app.MarkActive(Assert.Single(app.SavedAlbums, entry => entry.Id == keptId));
     }
 
     private static async Task ExerciseWindows(App app, LibraryStore store, Guid albumId)
@@ -1028,13 +1070,17 @@ public sealed class WidgetUiTests
         return pixel[3];
     }
 
-    private static async Task AnswerExit(App app, WidgetWindow? view, Action request, Func<ExitAppDialog, Button> choose, bool capture = false)
+    private static Task AnswerExit(App app, WidgetWindow? view, Action request, Func<ConfirmationDialog, Button> choose, bool capture = false) =>
+        AnswerConfirmation(app, view, request, "退出应用", choose, capture ? "08-exit-dialog.png" : null);
+
+    private static async Task AnswerConfirmation(App app, WidgetWindow? view, Action request, string title,
+        Func<ConfirmationDialog, Button> choose, string? capture = null)
     {
         var click = app.Dispatcher.InvokeAsync(request);
-        await WaitUntil(() => app.Windows.OfType<ExitAppDialog>().Any(window => window.IsVisible));
-        var dialog = Assert.Single(app.Windows.OfType<ExitAppDialog>());
+        await WaitUntil(() => app.Windows.OfType<ConfirmationDialog>().Any(window => window.IsVisible));
+        var dialog = Assert.Single(app.Windows.OfType<ConfirmationDialog>());
         Assert.Same(view, dialog.Owner);
-        Assert.Equal("退出应用", dialog.Title);
+        Assert.Equal(title, dialog.Title);
         Assert.False(dialog.ShowInTaskbar);
         Assert.True(dialog.CancelButton.IsDefault);
         Assert.Same(dialog.CancelButton, FocusManager.GetFocusedElement(dialog));
@@ -1049,10 +1095,10 @@ public sealed class WidgetUiTests
             var left = Math.Clamp(center.X - prompt.Width / 2, work.Left, Math.Max(work.Left, work.Right - prompt.Width));
             var top = Math.Clamp(center.Y - prompt.Height / 2, work.Top, Math.Max(work.Top, work.Bottom - prompt.Height));
             Assert.True(Math.Abs(prompt.Left - left) <= 1 && Math.Abs(prompt.Top - top) <= 1,
-                $"退出确认框未在工作区内相对挂件居中：挂件 {owner}，确认框 {prompt}，工作区 {work}。");
+                $"确认框未在工作区内相对挂件居中：挂件 {owner}，确认框 {prompt}，工作区 {work}。");
         }
-        if (capture)
-            Capture((FrameworkElement)dialog.Content, "08-exit-dialog.png", dialog.Background);
+        if (capture is not null)
+            Capture((FrameworkElement)dialog.Content, capture, dialog.Background);
         choose(dialog).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await click.Task;
         Assert.False(dialog.IsVisible);

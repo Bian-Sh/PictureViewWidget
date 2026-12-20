@@ -254,6 +254,40 @@ public sealed class AlbumTests
     }
 
     [Fact]
+    public void StoreRemovingOneAlbumClearsItsViewsEvenWhenAnotherAlbumUsesTheSameFolder()
+    {
+        using var workspace = new TempFolder();
+        var store = new LibraryStore(workspace.Path);
+        var first = new AlbumState { Folder = workspace.Path };
+        var second = new AlbumState { Folder = workspace.Path };
+        var keptView = new ViewState(3, .6, .5);
+        first.SaveView("photo.png", new ViewState(2, .4, .5));
+        second.SaveView("photo.png", keptView);
+        var state = new LibraryState { Albums = [first, second], LastAlbum = first.Id };
+        store.Save(state);
+
+        state.Albums.Remove(first);
+        store.Save(state);
+        var loaded = store.Load();
+        var kept = Assert.Single(loaded.Albums);
+        Assert.Equal(second.Id, kept.Id);
+        Assert.Equal(keptView, kept.GetView("photo.png"));
+        Assert.Null(loaded.LastAlbum);
+
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(workspace.Path, "albums.db"), Mode = SqliteOpenMode.ReadOnly, Pooling = false
+        }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT album_id FROM photo_views";
+        using var rows = command.ExecuteReader();
+        Assert.True(rows.Read());
+        Assert.Equal(second.Id.ToString("D"), rows.GetString(0));
+        Assert.False(rows.Read());
+    }
+
+    [Fact]
     public void StartupRegistrationWritesAndRemovesOnlyItsOwnValue()
     {
         var path = @"Software\PictureViewWidget-Test-" + Guid.NewGuid().ToString("N");
