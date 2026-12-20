@@ -124,6 +124,24 @@ public partial class WidgetWindow : Window
         finally { EndLoad(request); }
     }
 
+    private async void ExcludeCurrentImage()
+    {
+        if (_load is not null || _displayedFile is not { } file)
+            return;
+        var index = Array.FindIndex(_files, entry => entry.Name.Equals(file, StringComparison.OrdinalIgnoreCase));
+        if (index < 0 || !_album.Excluded.Add(file))
+            return;
+
+        _files = AlbumImages.Browsable(_files, _album.Excluded);
+        _album.CurrentFile = null;
+        _app.SaveSoon();
+
+        using var request = BeginLoad();
+        try { await LoadAt(index, 1, request.Token); }
+        catch (OperationCanceledException) { }
+        finally { EndLoad(request); }
+    }
+
     private async Task LoadAt(int start, int direction, CancellationToken cancellation)
     {
         if (_files.Length == 0)
@@ -749,6 +767,9 @@ public partial class WidgetWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuCommand(_app.Text("Rescan"), null, async () => await Reload()));
         menu.Items.Add(MenuCommand(_app.Text("ResetView"), "Home", ResetView));
+        var exclude = MenuCommand(_app.Text("ExcludeCurrentImage"), null, ExcludeCurrentImage);
+        exclude.IsEnabled = _displayedFile is not null && _load is null;
+        menu.Items.Add(exclude);
         menu.Items.Add(CreateAppearanceMenu());
         menu.Items.Add(CreateTopmostMenu());
         menu.Items.Add(new Separator());

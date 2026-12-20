@@ -28,6 +28,7 @@
   <data name="AlbumHidden" xml:space="preserve"><value>未表示</value></data>
   <data name="Rescan" xml:space="preserve"><value>フォルダーを再スキャン</value></data>
   <data name="ResetView" xml:space="preserve"><value>表示をリセット</value></data>
+  <data name="ExcludeCurrentImage" xml:space="preserve"><value>表示中の画像を除外</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>アプリを終了</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>表示言語</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>外観</value></data>

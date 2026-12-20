@@ -278,22 +278,44 @@ public sealed class WidgetUiTests
         var afterClose = store.Load().Albums;
         Assert.False(afterClose.Single(item => item.Id == albumId).IsOpen);
         Assert.True(afterClose.Single(item => item.Id != albumId).IsOpen);
+        Assert.Equal("01.webp", Assert.Single(afterClose.Single(item => item.Id == albumId).Excluded));
 
         var savedAlbums = GetSavedAlbumMenuItems(placeholder);
         Assert.Equal(new[] { "photos（未显示）", "other（已显示）" }, savedAlbums.Select(item => item.Header));
+        var folder = Assert.IsType<string>(album.Folder);
+        File.Copy(Path.Combine(folder, "02.png"), Path.Combine(folder, "04.png"));
         savedAlbums[0].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         var reopened = Assert.Single(app.Windows.OfType<WidgetWindow>(), window => window.Title.EndsWith(" · photos", StringComparison.Ordinal));
         reopened.UpdateLayout();
         Assert.Null(reopened.Surface.InputHitTest(new Point(4, 4)));
         Assert.Equal(new[] { "photos（当前）", "other（已显示）" }, GetSavedAlbumMenuItems(reopened).Select(item => item.Header));
+        await WaitUntil(() => Picture(reopened) == "02.png");
+        await ExcludeShownImage(reopened);
+        await WaitUntil(() => Picture(reopened) == "04.png");
+        await ExcludeShownImage(reopened);
+        Assert.Equal("默认色卡", Picture(reopened));
+        Assert.False(GetExcludeImageCommand(reopened).IsEnabled);
+        Assert.True(File.Exists(Path.Combine(folder, "02.png")));
+        Assert.True(File.Exists(Path.Combine(folder, "04.png")));
+
         var (close, _) = GetClosingMenuItems(reopened);
         close.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.False(reopened.IsVisible);
         Assert.True(placeholder.IsVisible);
         var closed = store.Load().Albums.Single(item => item.Id == albumId);
         Assert.False(closed.IsOpen);
-        Assert.Equal("01.webp", Assert.Single(closed.Excluded));
+        Assert.Null(closed.CurrentFile);
+        Assert.Equal(new[] { "01.webp", "02.png", "04.png" }, closed.Excluded.Order(StringComparer.OrdinalIgnoreCase));
     }
+
+    private static async Task ExcludeShownImage(WidgetWindow widget)
+    {
+        await WaitUntil(() => GetExcludeImageCommand(widget).IsEnabled);
+        GetExcludeImageCommand(widget).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+    }
+
+    private static MenuItem GetExcludeImageCommand(WidgetWindow widget) => Assert.Single(ReadContextMenu(widget).OfType<MenuItem>(),
+        item => Equals(item.Header, "排除当前图片"));
 
     private static MenuItem[] GetSavedAlbumMenuItems(WidgetWindow widget)
     {
