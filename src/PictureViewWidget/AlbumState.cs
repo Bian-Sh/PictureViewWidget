@@ -15,11 +15,12 @@ internal readonly record struct AlbumDimensions(double Width, double Height)
 {
     public const double MinWidth = 240;
     public const double MinHeight = 152;
+    public const int MaxDimension = 7680;
     public static AlbumDimensions Default => new(480, 320);
 
     public AlbumDimensions Normalize() => new(
-        double.IsFinite(Width) ? Math.Clamp(Width, MinWidth, 7680) : Default.Width,
-        double.IsFinite(Height) ? Math.Clamp(Height, MinHeight, 7680) : Default.Height);
+        double.IsFinite(Width) ? Math.Clamp(Width, MinWidth, MaxDimension) : Default.Width,
+        double.IsFinite(Height) ? Math.Clamp(Height, MinHeight, MaxDimension) : Default.Height);
 }
 
 internal readonly record struct AlbumLayout(AlbumSizeMode Mode, AlbumDimensions Dimensions)
@@ -66,7 +67,8 @@ internal sealed class AlbumState
     public string DisplayName(string emptyName) => string.IsNullOrEmpty(Folder) ? emptyName :
         Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
 
-    public ViewState GetView(string? file) => file is not null && _views.TryGetValue(Key(SizeMode, file), out var view) ? view : ViewState.Fit;
+    public ViewState GetView(string? file, AlbumSizeMode? mode = null) =>
+        file is not null && _views.TryGetValue(Key(mode ?? SizeMode, file), out var view) ? view : ViewState.Fit;
 
     public void SaveView(string? file, ViewState view)
     {

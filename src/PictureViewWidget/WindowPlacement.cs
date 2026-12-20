@@ -63,6 +63,24 @@ internal static class WindowPlacement
     public static Size FittedCanvasSize(Size photo, AlbumLayout layout, Rect workArea, double dpi) =>
         CanvasSize(new Rect(Measure(photo, layout, workArea.Size, dpi)), dpi);
 
+    public static Point PlaceEditor(Rect owner, Size editor, Rect workArea, double gap)
+    {
+        var centered = owner.Left + (owner.Width - editor.Width) / 2;
+        Point[] candidates =
+        [
+            new(owner.Right + gap, owner.Top), new(owner.Left - editor.Width - gap, owner.Top),
+            new(centered, owner.Bottom + gap), new(centered, owner.Top - editor.Height - gap)
+        ];
+        return candidates.Select(point => new Point(
+            Math.Clamp(point.X, workArea.Left, Math.Max(workArea.Left, workArea.Right - editor.Width)),
+            Math.Clamp(point.Y, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - editor.Height))))
+            .MinBy(point =>
+            {
+                var overlap = Rect.Intersect(owner, new Rect(point, editor));
+                return overlap.IsEmpty ? 0 : overlap.Width * overlap.Height;
+            });
+    }
+
     public static (Rect Area, double Dpi) WorkArea(ScreenAnchor? anchor)
     {
         var point = anchor is { } saved ? new NativePoint((int)saved.X, (int)saved.Y) : new NativePoint(0, 0);

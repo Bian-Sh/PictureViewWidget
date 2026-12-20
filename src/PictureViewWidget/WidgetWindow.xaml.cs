@@ -40,6 +40,8 @@ public partial class WidgetWindow : Window
     private Rect _box = Rect.Empty;
     private Size? _targetCanvas;
     private int? _previewCornerRadius;
+    private AlbumDimensions? _previewSize;
+    private AlbumLayout DisplayLayout => _previewSize is { } size ? new(AlbumSizeMode.Custom, size) : _album.Layout;
     private bool ManipulatingWindow => _moving || _middleMove is not null || _resize is not null;
 
     internal WidgetWindow(App app, AlbumState album)
@@ -65,7 +67,7 @@ public partial class WidgetWindow : Window
         };
         LocationChanged += (_, _) =>
         {
-            if (_startupReady && !_arranging && !ManipulatingWindow && WindowState == WindowState.Normal)
+            if (_startupReady && !_arranging && _previewSize is null && !ManipulatingWindow && WindowState == WindowState.Normal)
                 RememberAnchor();
         };
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Reflow));
@@ -211,8 +213,14 @@ public partial class WidgetWindow : Window
         UpdateEmptyPrompt();
         HideMap();
         HideZoom();
+        ApplyPhotoLayout();
+    }
+
+    private void ApplyPhotoLayout()
+    {
+        var layout = DisplayLayout;
         Reflow();
-        _viewport.Open(photo.OriginalSize, _album.GetView(file), _targetCanvas, fill: _album.Layout.FillsCanvas);
+        _viewport.Open(_photo.OriginalSize, _album.GetView(_displayedFile, layout.Mode), _targetCanvas, fill: layout.FillsCanvas);
         RenderView();
     }
 
@@ -237,7 +245,7 @@ public partial class WidgetWindow : Window
             return;
         var (area, dpi) = WindowPlacement.WorkArea(_album.Anchor);
         var anchor = _album.Anchor ?? new ScreenAnchor(area.Left + area.Width / 2, area.Top + area.Height * .73);
-        ApplyBounds(WindowPlacement.Fit(_photo.OriginalSize, _album.Layout, anchor, area, dpi), dpi);
+        ApplyBounds(WindowPlacement.Fit(_photo.OriginalSize, DisplayLayout, anchor, area, dpi), dpi);
     }
 
     private void ApplyBounds(Rect target, double dpi)
@@ -382,6 +390,8 @@ public partial class WidgetWindow : Window
 
     private void RememberView()
     {
+        if (_previewSize is not null)
+            return;
         _album.SaveView(_displayedFile, _viewport.State);
         if (_displayedFile is not null)
             _app.SaveSoon();
@@ -798,8 +808,7 @@ public partial class WidgetWindow : Window
         (AlbumSizeMode Mode, string Label)[] modes =
         [
             (AlbumSizeMode.Picture, "SizeModePicture"), (AlbumSizeMode.Square, "SizeModeSquare"),
-            (AlbumSizeMode.Landscape, "SizeModeLandscape"), (AlbumSizeMode.Portrait, "SizeModePortrait"),
-            (AlbumSizeMode.Custom, "SizeModeCustom")
+            (AlbumSizeMode.Landscape, "SizeModeLandscape"), (AlbumSizeMode.Portrait, "SizeModePortrait")
         ];
         foreach (var (mode, label) in modes)
         {
@@ -808,6 +817,10 @@ public partial class WidgetWindow : Window
             item.IsChecked = _album.SizeMode == mode;
             menu.Items.Add(item);
         }
+        var custom = MenuCommand(_app.Text("SizeModeCustom") + "…", null, EditCustomSize);
+        custom.IsCheckable = true;
+        custom.IsChecked = _album.SizeMode == AlbumSizeMode.Custom;
+        menu.Items.Add(custom);
         return menu;
     }
 
@@ -820,6 +833,50 @@ public partial class WidgetWindow : Window
         _album.SizeMode = mode;
         Display(_photo, _displayedFile);
         _app.SaveSoon();
+    }
+
+    private void EditCustomSize()
+    {
+        if (_dialogOpen || ManipulatingWindow || _closed)
+            return;
+
+        CancelDrag();
+        _dialogOpen = true;
+        RefreshControls();
+        HideMap();
+        HideZoom();
+        try
+        {
+            var (area, dpi) = WindowPlacement.WorkArea(_album.Anchor);
+            var canvas = _viewport.CanvasSize;
+            var initial = _album.Sizes.GetValueOrDefault(AlbumSizeMode.Custom, new AlbumDimensions(canvas.Width, canvas.Height));
+            var dialog = new CustomSizeDialog(this, _app, initial, area, dpi, size =>
+            {
+                _previewSize = size;
+                ApplyPhotoLayout();
+            });
+            if (dialog.ShowDialog() == true)
+            {
+                _album.Sizes[AlbumSizeMode.Custom] = dialog.Value;
+                _album.SizeMode = AlbumSizeMode.Custom;
+                _app.SaveSoon();
+            }
+        }
+        finally
+        {
+            if (!_closed)
+            {
+                _previewSize = null;
+                ApplyPhotoLayout();
+            }
+            _dialogOpen = false;
+            if (!_closed)
+            {
+                SetCanvasHover(Surface.IsMouseOver);
+                SetHover(WidgetRoot.IsMouseOver);
+                RefreshControls();
+            }
+        }
     }
 
     private MenuItem CreateAppearanceMenu()

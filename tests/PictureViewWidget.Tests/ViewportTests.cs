@@ -218,6 +218,21 @@ public sealed class ViewportTests
         Assert.Equal(new Size(430, 273), WindowPlacement.CanvasSize(after, 1));
     }
 
+    [Theory]
+    [InlineData(-1280, 200, 480, 480)]
+    [InlineData(-400, 200, 380, 480)]
+    [InlineData(-1900, 40, 1880, 500)]
+    public void SizeEditorStaysInsideWorkAreaAndBesidePreviewWhenPossible(double x, double y, double width, double height)
+    {
+        var work = new Rect(-1920, 0, 1920, 1040);
+        var preview = new Rect(x, y, width, height);
+        var size = new Size(328, 174);
+        var position = WindowPlacement.PlaceEditor(preview, size, work, 12);
+        var editor = new Rect(position, size);
+        Assert.True(work.Contains(editor));
+        Assert.False(preview.IntersectsWith(editor));
+    }
+
     [Fact]
     public void SavedCropSurvivesWidthChangesAndFitScaleDependsOnSourcePixels()
     {

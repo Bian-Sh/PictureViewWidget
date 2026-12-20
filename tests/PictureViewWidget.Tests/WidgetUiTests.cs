@@ -432,6 +432,19 @@ public sealed class WidgetUiTests
         }
         void Navigate(Key key) => viewer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
         { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        async Task EditCustom(Func<CustomSizeDialog, Task> exercise)
+        {
+            var item = Assert.Single(Choices(), item => Equals(item.Header, "自定义…"));
+            var check = viewer.Dispatcher.InvokeAsync(async () =>
+            {
+                var dialog = Assert.Single(viewer.OwnedWindows.OfType<CustomSizeDialog>(), candidate => candidate.IsVisible);
+                try { await exercise(dialog); }
+                finally { if (dialog.IsVisible) dialog.Close(); }
+            }, DispatcherPriority.ApplicationIdle);
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await check.Task.Unwrap();
+            viewer.UpdateLayout();
+        }
 
         Assert.Equal(5, Choices().Length);
         Select("正方形 (1:1)");
@@ -439,7 +452,8 @@ public sealed class WidgetUiTests
         Select("横屏 (16:9)");
         Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight * 16 / 9), 0, 1.5);
         Select("竖屏 (9:16)");
-        var portraitSize = Bounds(viewer).Size;
+        var portraitBounds = Bounds(viewer);
+        var portraitSize = portraitBounds.Size;
         Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight * 9 / 16), 0, 1.5);
         Assert.True(viewer.CanvasImage.Width > viewer.Surface.ActualWidth);
 
@@ -457,8 +471,55 @@ public sealed class WidgetUiTests
         await WaitUntil(() => Picture(viewer) == "01.webp");
         Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
 
+        var portraitCanvas = viewer.Surface.RenderSize;
         viewer.BeginImageDrag(new Point(52, 64), select: false);
-        Select("自定义");
+        await EditCustom(async dialog =>
+        {
+            Assert.InRange(Math.Abs(dialog.Value.Width - portraitCanvas.Width), 0, 1);
+            Assert.InRange(Math.Abs(dialog.Value.Height - portraitCanvas.Height), 0, 1);
+            Assert.True(dialog.SaveButton.IsEnabled);
+            dialog.WidthInput.Text = "365";
+            dialog.HeightInput.Text = "285";
+            viewer.UpdateLayout();
+            Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - 365), 0, 1.5);
+            Assert.InRange(Math.Abs(viewer.Surface.ActualHeight - 285), 0, 1.5);
+            CheckSizeInputDragging(dialog, viewer);
+            var preview = Bounds(viewer);
+
+            dialog.WidthInput.Text = "";
+            Assert.False(dialog.SaveButton.IsEnabled);
+            Assert.NotEmpty(dialog.RangeError.Text);
+            Assert.Equal(preview, Bounds(viewer));
+            dialog.WidthInput.Text = "365";
+            dialog.HeightInput.Text = "99999";
+            Assert.False(dialog.SaveButton.IsEnabled);
+            Assert.Equal(preview, Bounds(viewer));
+            dialog.HeightInput.Text = "285";
+            Assert.True(dialog.SaveButton.IsEnabled);
+            Assert.Empty(dialog.RangeError.Text);
+            Capture((FrameworkElement)dialog.Content, "custom-size-editor.png", dialog.Background);
+            Capture(viewer.WidgetRoot, "custom-size-live-preview.png");
+
+            await Task.Delay(400);
+            var saved = store.Load().Albums.Single(album => album.Id == albumId);
+            Assert.Equal(AlbumSizeMode.Portrait, saved.SizeMode);
+            Assert.False(saved.Sizes.ContainsKey(AlbumSizeMode.Custom));
+            dialog.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        });
+        Assert.Equal(portraitBounds, Bounds(viewer));
+        Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
+        Assert.Equal("竖屏 (9:16)", Assert.Single(Choices(), item => item.IsChecked).Header);
+
+        await EditCustom(dialog =>
+        {
+            dialog.WidthInput.Text = "365";
+            dialog.HeightInput.Text = "285";
+            dialog.SaveButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return Task.CompletedTask;
+        });
+        Assert.Equal("自定义…", Assert.Single(Choices(), item => item.IsChecked).Header);
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - 365), 0, 1.5);
+        Assert.InRange(Math.Abs(viewer.Surface.ActualHeight - 285), 0, 1.5);
         var custom = Bounds(viewer);
         Assert.True(viewer.BeginResize(custom.BottomRight));
         viewer.ResizeTo(custom.BottomRight + new Vector(0, -48));
@@ -469,8 +530,14 @@ public sealed class WidgetUiTests
         Select("竖屏 (9:16)");
         Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
         Assert.Equal(portraitSize, Bounds(viewer).Size);
-        Select("自定义");
-        Assert.Equal(resized, Bounds(viewer).Size);
+        await EditCustom(dialog =>
+        {
+            Assert.Equal(resized, Bounds(viewer).Size);
+            dialog.HeightInput.Text = "306";
+            dialog.Close();
+            return Task.CompletedTask;
+        });
+        Assert.Equal(portraitSize, Bounds(viewer).Size);
         Select("图片驱动");
         Assert.Equal(originalSize, Bounds(viewer).Size);
         await WaitUntil(() =>
@@ -479,10 +546,60 @@ public sealed class WidgetUiTests
             var pictureSaved = album.GetView("01.webp");
             album.SizeMode = AlbumSizeMode.Custom;
             var customSaved = album.GetView("01.webp");
+            var customDimensions = album.Layout.Dimensions;
             album.SizeMode = AlbumSizeMode.Portrait;
-            return pictureSaved == originalView && customSaved == ViewState.Fit &&
+            var dpi = VisualTreeHelper.GetDpi(viewer).DpiScaleY;
+            return pictureSaved == originalView && customSaved == ViewState.Fit && customDimensions.Width == resized.Width / dpi &&
+                customDimensions.Height == resized.Height / dpi - WindowPlacement.DockHeight &&
                 album.GetView("01.webp").Zoom > 1 && album.GetView("02.png") == ViewState.Fit;
         });
+    }
+
+    private static void CheckSizeInputDragging(CustomSizeDialog dialog, WidgetWindow viewer)
+    {
+        var width = dialog.WidthInput;
+        var height = dialog.HeightInput;
+        width.BeginScrub(100);
+        width.ScrubTo(100);
+        Assert.False(width.EndScrub());
+        Assert.Equal(new AlbumDimensions(365, 285), dialog.Value);
+
+        var step = Math.Max(24, (int)SystemParameters.MinimumHorizontalDragDistance + 1);
+        width.BeginScrub(100);
+        width.ScrubTo(100 + step);
+        Assert.Equal(Math.Min(width.Maximum, 365 + step), dialog.Value.Width);
+        viewer.UpdateLayout();
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - dialog.Value.Width), 0, 1.5);
+        width.ScrubTo(-10000);
+        Assert.Equal(width.Minimum, dialog.Value.Width);
+        Assert.True(dialog.SaveButton.IsEnabled);
+        width.ScrubTo(-9990);
+        Assert.Equal(Math.Min(width.Maximum, width.Minimum + 10), dialog.Value.Width);
+        Assert.True(width.EndScrub());
+
+        height.BeginScrub(100);
+        height.ScrubTo(100 - step);
+        Assert.Equal(Math.Max(height.Minimum, 285 - step), dialog.Value.Height);
+        height.ScrubTo(10000);
+        Assert.Equal(height.Maximum, dialog.Value.Height);
+        height.ScrubTo(9990);
+        Assert.Equal(Math.Max(height.Minimum, height.Maximum - 10), dialog.Value.Height);
+        Assert.True(height.EndScrub());
+
+        var negativeKey = new TextCompositionEventArgs(Keyboard.PrimaryDevice,
+            new TextComposition(InputManager.Current, width, "-")) { RoutedEvent = TextCompositionManager.PreviewTextInputEvent };
+        width.RaiseEvent(negativeKey);
+        Assert.True(negativeKey.Handled);
+        var negativePaste = new DataObjectPastingEventArgs(new DataObject(DataFormats.UnicodeText, "-20"), false, DataFormats.UnicodeText)
+        { RoutedEvent = DataObject.PastingEvent };
+        height.RaiseEvent(negativePaste);
+        Assert.True(negativePaste.CommandCancelled);
+        Assert.True(width.TryRead(out var readWidth) && readWidth > 0);
+        Assert.True(height.TryRead(out var readHeight) && readHeight > 0);
+
+        width.Text = "365";
+        height.Text = "285";
+        viewer.UpdateLayout();
     }
 
     private static async Task CheckCornerRounding(WidgetWindow widget, WidgetWindow other)

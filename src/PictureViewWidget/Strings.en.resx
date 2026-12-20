@@ -37,6 +37,12 @@
   <data name="SizeModeLandscape" xml:space="preserve"><value>Landscape (16:9)</value></data>
   <data name="SizeModePortrait" xml:space="preserve"><value>Portrait (9:16)</value></data>
   <data name="SizeModeCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="CustomSizeTitle" xml:space="preserve"><value>Custom window size</value></data>
+  <data name="CustomSizeWidth" xml:space="preserve"><value>Canvas width (DIP)</value></data>
+  <data name="CustomSizeHeight" xml:space="preserve"><value>Canvas height (DIP)</value></data>
+  <data name="CustomSizeScrubHint" xml:space="preserve"><value>Drag left or right to adjust, or click to type</value></data>
+  <data name="CustomSizeWidthRange" xml:space="preserve"><value>Enter a whole width from {0} to {1} DIP.</value></data>
+  <data name="CustomSizeHeightRange" xml:space="preserve"><value>Enter a whole height from {0} to {1} DIP.</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>Appearance</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>Square corners</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>Small rounded corners</value></data>

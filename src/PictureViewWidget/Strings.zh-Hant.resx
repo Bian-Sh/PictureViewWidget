@@ -37,6 +37,12 @@
   <data name="SizeModeLandscape" xml:space="preserve"><value>橫向 (16:9)</value></data>
   <data name="SizeModePortrait" xml:space="preserve"><value>直向 (9:16)</value></data>
   <data name="SizeModeCustom" xml:space="preserve"><value>自訂</value></data>
+  <data name="CustomSizeTitle" xml:space="preserve"><value>自訂視窗尺寸</value></data>
+  <data name="CustomSizeWidth" xml:space="preserve"><value>畫布寬度 (DIP)</value></data>
+  <data name="CustomSizeHeight" xml:space="preserve"><value>畫布高度 (DIP)</value></data>
+  <data name="CustomSizeScrubHint" xml:space="preserve"><value>左右拖曳調整數值，按一下輸入</value></data>
+  <data name="CustomSizeWidthRange" xml:space="preserve"><value>寬度須為 {0}–{1} DIP 的整數。</value></data>
+  <data name="CustomSizeHeightRange" xml:space="preserve"><value>高度須為 {0}–{1} DIP 的整數。</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>外觀</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>直角</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>小圓角</value></data>
