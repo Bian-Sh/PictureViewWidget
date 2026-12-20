@@ -1,8 +1,10 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 
 namespace PictureViewWidget;
@@ -64,7 +66,17 @@ public partial class App : Application
         }
 
         _store = new LibraryStore(directory);
-        _library = _store.Load(out var hasSavedState);
+        bool hasSavedState;
+        try
+        {
+            _library = _store.Load(out hasSavedState);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or JsonException or InvalidDataException)
+        {
+            MessageBox.Show(Text("LoadFailed") + "\n" + error.Message, Text("AppTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
         _library.Language = UiText.Normalize(_library.Language);
         ApplyLanguageResources();
         Placeholder = AlbumImages.ColorCard();
@@ -279,7 +291,7 @@ public partial class App : Application
             _dirty = false;
             _lastSaveError = null;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or InvalidDataException)
         {
             if (_lastSaveError == error.Message)
                 return;

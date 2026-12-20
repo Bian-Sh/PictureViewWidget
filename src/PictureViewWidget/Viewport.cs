@@ -9,19 +9,26 @@ internal readonly record struct ViewState(double Zoom, double CenterX, double Ce
 
 internal sealed class Viewport
 {
+    private bool _fill;
+    private ViewState _requestedState = ViewState.Fit;
+
     public Size ImageSize { get; private set; } = new(1, 1);
     public Size CanvasSize { get; private set; } = new(1, 1);
     public ViewState State { get; private set; } = ViewState.Fit;
-    public double FitScale => Math.Min(CanvasSize.Width / ImageSize.Width, CanvasSize.Height / ImageSize.Height);
-    public double Scale => FitScale * State.Zoom;
-    public bool CanPan => State.Zoom > 1.000001;
+    public double BaseScale => _fill
+        ? Math.Max(CanvasSize.Width / ImageSize.Width, CanvasSize.Height / ImageSize.Height)
+        : Math.Min(CanvasSize.Width / ImageSize.Width, CanvasSize.Height / ImageSize.Height);
+    public double Scale => BaseScale * State.Zoom;
+    public bool CanPan => ImageSize.Width * Scale > CanvasSize.Width + 0.000001 ||
+        ImageSize.Height * Scale > CanvasSize.Height + 0.000001;
     public Rect ImageBounds => new(Origin(State.CenterX, ImageSize.Width, CanvasSize.Width),
         Origin(State.CenterY, ImageSize.Height, CanvasSize.Height), ImageSize.Width * Scale, ImageSize.Height * Scale);
     public Rect VisibleSource => ToSource(new Rect(CanvasSize));
 
-    public void Open(Size image, ViewState state, Size? canvas = null)
+    public void Open(Size image, ViewState state, Size? canvas = null, bool fill = false)
     {
         ImageSize = image;
+        _fill = fill;
         if (canvas is { Width: > 0, Height: > 0 } size)
             CanvasSize = size;
         Apply(state);
@@ -33,7 +40,7 @@ internal sealed class Viewport
             return;
 
         CanvasSize = canvas;
-        Apply(State);
+        Apply(_requestedState);
     }
 
     public void Reset() => Apply(ViewState.Fit);
@@ -45,7 +52,7 @@ internal sealed class Viewport
             return false;
 
         var source = ToSource(point);
-        var scale = FitScale * zoom;
+        var scale = BaseScale * zoom;
         Apply(new ViewState(zoom,
             (source.X + (CanvasSize.Width / 2 - point.X) / scale) / ImageSize.Width,
             (source.Y + (CanvasSize.Height / 2 - point.Y) / scale) / ImageSize.Height));
@@ -93,7 +100,7 @@ internal sealed class Viewport
         if (scale <= Scale * 1.000001)
             return false;
 
-        Apply(new ViewState(scale / FitScale, (source.X + source.Width / 2) / ImageSize.Width,
+        Apply(new ViewState(scale / BaseScale, (source.X + source.Width / 2) / ImageSize.Width,
             (source.Y + source.Height / 2) / ImageSize.Height));
         return true;
     }
@@ -125,14 +132,15 @@ internal sealed class Viewport
 
     private void Apply(ViewState state)
     {
+        _requestedState = state;
         var zoom = LimitZoom(state.Zoom);
-        var scale = FitScale * zoom;
+        var scale = BaseScale * zoom;
         State = new ViewState(zoom, LimitCenter(state.CenterX, CanvasSize.Width, ImageSize.Width * scale),
             LimitCenter(state.CenterY, CanvasSize.Height, ImageSize.Height * scale));
     }
 
     private double LimitZoom(double value) => Math.Clamp(double.IsFinite(value) ? value : 1, 1,
-        Math.Max(16, 2 / FitScale));
+        Math.Max(16, 2 / BaseScale));
 
     private static double LimitCenter(double value, double canvas, double image)
     {

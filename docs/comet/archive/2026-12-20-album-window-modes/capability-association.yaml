@@ -1,0 +1,15 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: picture-view-widget
+current_spec: docs/comet/specs/picture-view-widget/spec.md
+current_hash: 33eb160f9fa05e019f83b78773d851043a62138e783d474abd3598188aa84988
+confidence: high
+query: 我觉得有必要使用 sqlite，因为我想实现一个相册窗口size调整功能而不仅仅是让图片尺寸驱动
+  应该有：图片驱动，正方形，16：9，9：16，用户自定义 此时图片应该有个黑白消除逻辑，我认为不同的相册size 都应该有一套图片状态数据
+  你有什么好的建议？ 「黑白消除」，主要是指**换比例后出现的留边** 按建议推进
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/picture-view-widget/spec.md
+    kind: native-spec

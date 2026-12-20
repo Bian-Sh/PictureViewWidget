@@ -239,7 +239,8 @@ public sealed class WidgetUiTests
         Assert.Equal("01.webp", Picture(viewer));
         await WaitUntil(() => Picture(viewer) == "02.png");
         var (workArea, dpi) = WindowPlacement.WorkArea(anchor);
-        var fittedPortrait = WindowPlacement.Fit(new Size(480, 720), enlarged.Width / dpi, anchor, workArea, dpi);
+        var fittedPortrait = WindowPlacement.Fit(new Size(480, 720), new(AlbumSizeMode.Picture, new(enlarged.Width / dpi, 320)),
+            anchor, workArea, dpi);
         AssertAnchor(WindowPlacement.Anchor(fittedPortrait, dpi), viewer);
         Assert.Equal(enlarged.Width, Bounds(viewer).Width);
         Assert.Equal("默认色卡", Picture(placeholder));
@@ -253,6 +254,7 @@ public sealed class WidgetUiTests
         AssertAnchor(anchor, viewer);
         Assert.True(CanvasWidth(viewer) > viewer.Surface.ActualWidth);
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).GetView("01.webp").Zoom > 1);
+        await CheckWindowSizeModes(viewer, store, albumId, source);
 
         app.SetLanguage("en");
         var album = app.SavedAlbums.Single(item => item.Id == albumId);
@@ -414,6 +416,73 @@ public sealed class WidgetUiTests
         surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, true, 40d, 40d]));
         surface.RaiseEvent((ContextMenuEventArgs)constructor.Invoke([surface, false, 40d, 40d]));
         return surface.ContextMenu.Items;
+    }
+
+    private static async Task CheckWindowSizeModes(WidgetWindow viewer, LibraryStore store, Guid albumId, PresentationSource source)
+    {
+        var originalSize = Bounds(viewer).Size;
+        var originalView = store.Load().Albums.Single(album => album.Id == albumId).GetView("01.webp");
+        MenuItem[] Choices() => Assert.Single(ReadContextMenu(viewer).OfType<MenuItem>(), item => Equals(item.Header, "窗口尺寸"))
+            .Items.Cast<MenuItem>().ToArray();
+        void Select(string name)
+        {
+            Assert.Single(Choices(), item => Equals(item.Header, name)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            viewer.UpdateLayout();
+            Assert.Equal(name, Assert.Single(Choices(), item => item.IsChecked).Header);
+        }
+        void Navigate(Key key) => viewer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, Environment.TickCount, key)
+        { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+        Assert.Equal(5, Choices().Length);
+        Select("正方形 (1:1)");
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight), 0, 1.5);
+        Select("横屏 (16:9)");
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight * 16 / 9), 0, 1.5);
+        Select("竖屏 (9:16)");
+        var portraitSize = Bounds(viewer).Size;
+        Assert.InRange(Math.Abs(viewer.Surface.ActualWidth - viewer.Surface.ActualHeight * 9 / 16), 0, 1.5);
+        Assert.True(viewer.CanvasImage.Width > viewer.Surface.ActualWidth);
+
+        var cornerPixel = new byte[4];
+        Render(viewer.Surface).CopyPixels(new Int32Rect(4, 4, 1, 1), cornerPixel, 4, 0);
+        Assert.True(cornerPixel[1] > cornerPixel[0] + 40 && cornerPixel[1] > cornerPixel[2] + 40);
+        Capture(viewer.WidgetRoot, "window-mode-portrait-fill.png");
+        Wheel(viewer.ImageCanvas, 120);
+        var portraitZoomed = viewer.CanvasImage.Width;
+
+        Navigate(Key.Right);
+        await WaitUntil(() => Picture(viewer) == "02.png");
+        Assert.Equal(portraitSize, Bounds(viewer).Size);
+        Navigate(Key.Left);
+        await WaitUntil(() => Picture(viewer) == "01.webp");
+        Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
+
+        viewer.BeginImageDrag(new Point(52, 64), select: false);
+        Select("自定义");
+        var custom = Bounds(viewer);
+        Assert.True(viewer.BeginResize(custom.BottomRight));
+        viewer.ResizeTo(custom.BottomRight + new Vector(0, -48));
+        viewer.EndResize();
+        var resized = Bounds(viewer).Size;
+        Assert.Equal(custom.Width, resized.Width);
+        Assert.True(resized.Height < custom.Height);
+        Select("竖屏 (9:16)");
+        Assert.Equal(portraitZoomed, viewer.CanvasImage.Width, 3);
+        Assert.Equal(portraitSize, Bounds(viewer).Size);
+        Select("自定义");
+        Assert.Equal(resized, Bounds(viewer).Size);
+        Select("图片驱动");
+        Assert.Equal(originalSize, Bounds(viewer).Size);
+        await WaitUntil(() =>
+        {
+            var album = store.Load().Albums.Single(item => item.Id == albumId);
+            var pictureSaved = album.GetView("01.webp");
+            album.SizeMode = AlbumSizeMode.Custom;
+            var customSaved = album.GetView("01.webp");
+            album.SizeMode = AlbumSizeMode.Portrait;
+            return pictureSaved == originalView && customSaved == ViewState.Fit &&
+                album.GetView("01.webp").Zoom > 1 && album.GetView("02.png") == ViewState.Fit;
+        });
     }
 
     private static async Task CheckCornerRounding(WidgetWindow widget, WidgetWindow other)

@@ -31,6 +31,12 @@
   <data name="ExcludeCurrentImage" xml:space="preserve"><value>Exclude current image</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>Quit</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>Language</value></data>
+  <data name="SizeModeMenu" xml:space="preserve"><value>Window size</value></data>
+  <data name="SizeModePicture" xml:space="preserve"><value>Follow image</value></data>
+  <data name="SizeModeSquare" xml:space="preserve"><value>Square (1:1)</value></data>
+  <data name="SizeModeLandscape" xml:space="preserve"><value>Landscape (16:9)</value></data>
+  <data name="SizeModePortrait" xml:space="preserve"><value>Portrait (9:16)</value></data>
+  <data name="SizeModeCustom" xml:space="preserve"><value>Custom</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>Appearance</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>Square corners</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>Small rounded corners</value></data>
@@ -49,7 +55,7 @@
   <data name="ThumbnailColumn" xml:space="preserve"><value>Thumbnail</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>File name</value></data>
   <data name="CropColumn" xml:space="preserve"><value>Crop</value></data>
-  <data name="CropDetail" xml:space="preserve"><value>Shown at {0}; fit at {1}&#10;Source: origin {2:0}, {3:0}; size {4:0} × {5:0} px&#10;Canvas {6:0} × {7:0} DIP; saved center {8:P0}, {9:P0}</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>Shown at {0}; default scale {1}&#10;Source: origin {2:0}, {3:0}; size {4:0} × {5:0} px&#10;Canvas {6:0} × {7:0} DIP; saved center {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>Select rows</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>{0} selected</value></data>
   <data name="SelectAllFiles" xml:space="preserve"><value>Select all</value></data>
@@ -80,5 +86,6 @@
   <data name="CannotOpen" xml:space="preserve"><value>Can't open</value></data>
   <data name="LoadingPreview" xml:space="preserve"><value>Loading preview…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Could not save the album settings.</value></data>
+  <data name="LoadFailed" xml:space="preserve"><value>Could not read the album settings. Existing files were not overwritten.</value></data>
   <data name="NoExePath" xml:space="preserve"><value>Could not find the application path.</value></data>
 </root>

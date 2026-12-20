@@ -16,27 +16,42 @@ internal static class WindowPlacement
     private const int TopmostStyle = 0x00000008;
     private const uint ZOrderOnly = 0x0213;
 
-    public static Rect Fit(Size photo, double widthDip, ScreenAnchor anchor, Rect workArea, double dpi)
+    public static Rect Fit(Size photo, AlbumLayout layout, ScreenAnchor anchor, Rect workArea, double dpi)
     {
-        var size = Measure(photo, widthDip, workArea.Size, dpi);
+        var size = Measure(photo, layout, workArea.Size, dpi);
         return new Rect(Math.Clamp(Math.Round(anchor.X - size.Width / 2), workArea.Left, workArea.Right - size.Width),
             Math.Clamp(Math.Round(anchor.Y + GripInset * dpi - size.Height), workArea.Top, workArea.Bottom - size.Height),
             size.Width, size.Height);
     }
 
-    public static Rect ResizeFromCorner(Size photo, double widthDip, Point origin, Rect workArea, double dpi)
+    public static Rect ResizeFromCorner(Size photo, AlbumLayout layout, Point origin, Rect workArea, double dpi)
     {
-        var minWidth = Math.Min(workArea.Width, Math.Round(240 * dpi));
-        var minHeight = Math.Min(workArea.Height, Math.Round((152 + DockHeight) * dpi));
-        var left = Math.Clamp(origin.X, workArea.Left, workArea.Right - minWidth);
-        var top = Math.Clamp(origin.Y, workArea.Top, workArea.Bottom - minHeight);
-        return new Rect(new Point(left, top), Measure(photo, widthDip, new Size(workArea.Right - left, workArea.Bottom - top), dpi));
+        var minimum = Measure(new Size(1, 1), layout with
+        {
+            Mode = layout.Mode == AlbumSizeMode.Picture ? AlbumSizeMode.Custom : layout.Mode,
+            Dimensions = new(AlbumDimensions.MinWidth, AlbumDimensions.MinHeight)
+        }, workArea.Size, dpi);
+        var left = Math.Clamp(origin.X, workArea.Left, workArea.Right - minimum.Width);
+        var top = Math.Clamp(origin.Y, workArea.Top, workArea.Bottom - minimum.Height);
+        return new Rect(new Point(left, top), Measure(photo, layout, new Size(workArea.Right - left, workArea.Bottom - top), dpi));
     }
 
-    private static Size Measure(Size photo, double widthDip, Size available, double dpi)
+    private static Size Measure(Size photo, AlbumLayout layout, Size available, double dpi)
     {
-        var width = Math.Min(available.Width, Math.Round(Math.Max(240, widthDip) * dpi));
-        var height = Math.Min(available.Height, Math.Round(Math.Max(152 * dpi, width * photo.Height / photo.Width) + DockHeight * dpi));
+        var dimensions = layout.Dimensions.Normalize();
+        var dock = DockHeight * dpi;
+        if (layout.LockedRatio is { } ratio)
+        {
+            var maxWidth = Math.Min(available.Width, Math.Max(1, available.Height - dock) * ratio);
+            var wantedWidth = Math.Max(dimensions.Width, AlbumDimensions.MinHeight * ratio) * dpi;
+            var fittedWidth = Math.Min(maxWidth, wantedWidth);
+            return new Size(Math.Min(available.Width, Math.Max(1, Math.Round(fittedWidth))),
+                Math.Min(available.Height, Math.Round(fittedWidth / ratio + dock)));
+        }
+
+        var width = Math.Min(available.Width, Math.Round(dimensions.Width * dpi));
+        var canvasHeight = layout.Mode == AlbumSizeMode.Custom ? dimensions.Height * dpi : width * photo.Height / photo.Width;
+        var height = Math.Min(available.Height, Math.Round(Math.Max(AlbumDimensions.MinHeight * dpi, canvasHeight) + dock));
         return new Size(width, height);
     }
 
@@ -45,8 +60,8 @@ internal static class WindowPlacement
     public static Size CanvasSize(Rect rect, double dpi) =>
         new(rect.Width / dpi, Math.Max(1, rect.Height / dpi - DockHeight));
 
-    public static Size FittedCanvasSize(Size photo, double widthDip, Rect workArea, double dpi) =>
-        CanvasSize(new Rect(Measure(photo, widthDip, workArea.Size, dpi)), dpi);
+    public static Size FittedCanvasSize(Size photo, AlbumLayout layout, Rect workArea, double dpi) =>
+        CanvasSize(new Rect(Measure(photo, layout, workArea.Size, dpi)), dpi);
 
     public static (Rect Area, double Dpi) WorkArea(ScreenAnchor? anchor)
     {

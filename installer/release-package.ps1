@@ -62,6 +62,7 @@ while ($row = $query.Fetch()) {
 $query.Close()
 foreach ($name in @('PictureViewWidget.exe', 'PictureViewWidget.dll', 'PictureViewWidget.runtimeconfig.json',
         'coreclr.dll', 'hostfxr.dll', 'PresentationFramework.dll', 'Magick.Native-Q8-x64.dll',
+        'Microsoft.Data.Sqlite.dll', 'SQLitePCLRaw.core.dll', 'e_sqlite3.dll',
         'Magick.NET-Notice.txt', 'dotnet-THIRD-PARTY-NOTICES.txt')) {
     if (!$names.Contains($name)) { throw "MSI 缺少自包含多文件发布所需的 $name。" }
 }

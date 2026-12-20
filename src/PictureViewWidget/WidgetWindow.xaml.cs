@@ -212,7 +212,7 @@ public partial class WidgetWindow : Window
         HideMap();
         HideZoom();
         Reflow();
-        _viewport.Open(photo.OriginalSize, _album.GetView(file), _targetCanvas);
+        _viewport.Open(photo.OriginalSize, _album.GetView(file), _targetCanvas, fill: _album.Layout.FillsCanvas);
         RenderView();
     }
 
@@ -237,7 +237,7 @@ public partial class WidgetWindow : Window
             return;
         var (area, dpi) = WindowPlacement.WorkArea(_album.Anchor);
         var anchor = _album.Anchor ?? new ScreenAnchor(area.Left + area.Width / 2, area.Top + area.Height * .73);
-        ApplyBounds(WindowPlacement.Fit(_photo.OriginalSize, _album.Width, anchor, area, dpi), dpi);
+        ApplyBounds(WindowPlacement.Fit(_photo.OriginalSize, _album.Layout, anchor, area, dpi), dpi);
     }
 
     private void ApplyBounds(Rect target, double dpi)
@@ -710,9 +710,14 @@ public partial class WidgetWindow : Window
     {
         if (_resize is not { } drag)
             return;
-        var width = (drag.Bounds.Width + pointer.X - drag.Pointer.X) / drag.Dpi;
-        var target = WindowPlacement.ResizeFromCorner(_photo.OriginalSize, width, drag.Bounds.TopLeft, drag.WorkArea, drag.Dpi);
-        _album.Width = target.Width / drag.Dpi;
+        var delta = pointer - drag.Pointer;
+        var layout = _album.Layout;
+        var width = (drag.Bounds.Width + delta.X) / drag.Dpi;
+        var height = (drag.Bounds.Height + delta.Y) / drag.Dpi - WindowPlacement.DockHeight;
+        var target = WindowPlacement.ResizeFromCorner(_photo.OriginalSize, layout with { Dimensions = new(width, height) },
+            drag.Bounds.TopLeft, drag.WorkArea, drag.Dpi);
+        var canvas = WindowPlacement.CanvasSize(target, drag.Dpi);
+        _album.Sizes[layout.Mode] = new AlbumDimensions(canvas.Width, layout.Mode == AlbumSizeMode.Custom ? canvas.Height : layout.Dimensions.Height).Normalize();
         ApplyBounds(target, drag.Dpi);
     }
 
@@ -770,6 +775,7 @@ public partial class WidgetWindow : Window
         var exclude = MenuCommand(_app.Text("ExcludeCurrentImage"), null, ExcludeCurrentImage);
         exclude.IsEnabled = _displayedFile is not null && _load is null;
         menu.Items.Add(exclude);
+        menu.Items.Add(CreateSizeMenu());
         menu.Items.Add(CreateAppearanceMenu());
         menu.Items.Add(CreateTopmostMenu());
         menu.Items.Add(new Separator());
@@ -784,6 +790,36 @@ public partial class WidgetWindow : Window
         menu.Items.Add(languages);
         menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), "Ctrl+W", Close));
         menu.Items.Add(MenuCommand(_app.Text("ExitKeep"), null, () => _app.ConfirmExit(this)));
+    }
+
+    private MenuItem CreateSizeMenu()
+    {
+        var menu = new MenuItem { Header = _app.Text("SizeModeMenu") };
+        (AlbumSizeMode Mode, string Label)[] modes =
+        [
+            (AlbumSizeMode.Picture, "SizeModePicture"), (AlbumSizeMode.Square, "SizeModeSquare"),
+            (AlbumSizeMode.Landscape, "SizeModeLandscape"), (AlbumSizeMode.Portrait, "SizeModePortrait"),
+            (AlbumSizeMode.Custom, "SizeModeCustom")
+        ];
+        foreach (var (mode, label) in modes)
+        {
+            var item = MenuCommand(_app.Text(label), null, () => SetSizeMode(mode));
+            item.IsCheckable = true;
+            item.IsChecked = _album.SizeMode == mode;
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
+
+    private void SetSizeMode(AlbumSizeMode mode)
+    {
+        if (_album.SizeMode == mode)
+            return;
+
+        CancelDrag();
+        _album.SizeMode = mode;
+        Display(_photo, _displayedFile);
+        _app.SaveSoon();
     }
 
     private MenuItem CreateAppearanceMenu()

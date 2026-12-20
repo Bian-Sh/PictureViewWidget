@@ -275,7 +275,7 @@ public partial class AlbumSettingsWindow : Window
             var files = await Task.Run(() => AlbumImages.Scan(path, recursive, request.Token), request.Token);
             request.Token.ThrowIfCancellationRequested();
             var screen = WindowPlacement.WorkArea(_album.Anchor);
-            _rows = new(files.Select(file => new FilePreview(file, _excluded, _app, _album.GetView(file.Name), _album.Width, screen)));
+            _rows = new(files.Select(file => new FilePreview(file, _excluded, _app, _album.GetView(file.Name), _album.Layout, screen)));
             var view = CollectionViewSource.GetDefaultView(_rows);
             Files.ItemsSource = _rows;
             using (view.DeferRefresh())
@@ -388,7 +388,7 @@ public partial class AlbumSettingsWindow : Window
         DialogResult = true;
     }
 
-    private sealed class FilePreview(AlbumFile file, HashSet<string> excluded, App app, ViewState view, double widgetWidth,
+    private sealed class FilePreview(AlbumFile file, HashSet<string> excluded, App app, ViewState view, AlbumLayout layout,
         (Rect Area, double Dpi) screen) : INotifyPropertyChanged
     {
         private bool _unreadable = !file.Recognized;
@@ -426,11 +426,12 @@ public partial class AlbumSettingsWindow : Window
 
             Thumbnail = photo.Bitmap;
             var viewport = new Viewport();
-            viewport.Open(photo.OriginalSize, view, WindowPlacement.FittedCanvasSize(photo.OriginalSize, widgetWidth, screen.Area, screen.Dpi));
+            viewport.Open(photo.OriginalSize, view, WindowPlacement.FittedCanvasSize(photo.OriginalSize, layout, screen.Area, screen.Dpi),
+                fill: layout.FillsCanvas);
             var crop = viewport.VisibleSource;
             var scale = UiText.ScalePercent(viewport.Scale * screen.Dpi);
             CropLabel = viewport.CanPan ? scale + " · " + view.Zoom.ToString("0.##", UiText.Culture(app.Language)) + "×" : scale;
-            CropDetail = app.Text("CropDetail", scale, UiText.ScalePercent(viewport.FitScale * screen.Dpi), crop.X, crop.Y,
+            CropDetail = app.Text("CropDetail", scale, UiText.ScalePercent(viewport.BaseScale * screen.Dpi), crop.X, crop.Y,
                 crop.Width, crop.Height, viewport.CanvasSize.Width, viewport.CanvasSize.Height, view.CenterX, view.CenterY);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumbnail)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CropLabel)));

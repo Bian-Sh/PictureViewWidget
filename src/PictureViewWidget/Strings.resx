@@ -31,6 +31,12 @@
   <data name="ExcludeCurrentImage" xml:space="preserve"><value>排除当前图片</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>退出应用</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>界面语言</value></data>
+  <data name="SizeModeMenu" xml:space="preserve"><value>窗口尺寸</value></data>
+  <data name="SizeModePicture" xml:space="preserve"><value>图片驱动</value></data>
+  <data name="SizeModeSquare" xml:space="preserve"><value>正方形 (1:1)</value></data>
+  <data name="SizeModeLandscape" xml:space="preserve"><value>横屏 (16:9)</value></data>
+  <data name="SizeModePortrait" xml:space="preserve"><value>竖屏 (9:16)</value></data>
+  <data name="SizeModeCustom" xml:space="preserve"><value>自定义</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>外观</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>直角</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>小圆角</value></data>
@@ -49,7 +55,7 @@
   <data name="ThumbnailColumn" xml:space="preserve"><value>缩略图</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>文件名</value></data>
   <data name="CropColumn" xml:space="preserve"><value>裁剪</value></data>
-  <data name="CropDetail" xml:space="preserve"><value>实际缩放 {0}，完整适应 {1}&#10;原图范围：起点 {2:0}, {3:0}，大小 {4:0} × {5:0} px&#10;画布 {6:0} × {7:0} DIP，已保存中心 {8:P0}, {9:P0}</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>实际缩放 {0}，初始倍率 {1}&#10;原图范围：起点 {2:0}, {3:0}，大小 {4:0} × {5:0} px&#10;画布 {6:0} × {7:0} DIP，已保存中心 {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>选择行</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>已选 {0} 项</value></data>
   <data name="SelectAllFiles" xml:space="preserve"><value>全选</value></data>
@@ -80,5 +86,6 @@
   <data name="CannotOpen" xml:space="preserve"><value>无法打开</value></data>
   <data name="LoadingPreview" xml:space="preserve"><value>正在加载预览…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>无法保存相册配置。</value></data>
+  <data name="LoadFailed" xml:space="preserve"><value>无法读取相册配置，现有文件未被覆盖。</value></data>
   <data name="NoExePath" xml:space="preserve"><value>无法确定应用路径。</value></data>
 </root>

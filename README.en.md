@@ -70,7 +70,7 @@ Keyboard shortcuts work when the widget has focus. Hover over the widget to show
 | Other formats the app attempts to decode | HEIF / HEIC, PSD, JPEG XL, and some camera RAW formats. Support depends on the file encoding and bundled decoders |
 | Display limits | Animated or multi-page files show only the first frame or page. Very large images may be downscaled proportionally or exceed decoder limits. Unreadable images are skipped and marked in the preview table |
 
-- Album paths, exclusions, window positions, and crops are stored in `%LOCALAPPDATA%\PictureViewWidget\albums.json`. Backing up the configuration does not copy the original photos. If you move a folder or migrate to another computer, select its new location in the widget.
+- Album paths, exclusions, window positions, and crops are stored in `%LOCALAPPDATA%\PictureViewWidget\albums.db`. Backing up the configuration does not copy the original photos. If you move a folder or migrate to another computer, select its new location in the widget.
 - **Start when I sign in to Windows** is an app-wide setting, off by default. It is available only from the system tray icon's context menu, not in **Album settings**. Keep the app in a fixed location before enabling it.
 
 ## Build from source

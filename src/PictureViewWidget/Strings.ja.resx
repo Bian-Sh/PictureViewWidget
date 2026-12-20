@@ -31,6 +31,12 @@
   <data name="ExcludeCurrentImage" xml:space="preserve"><value>表示中の画像を除外</value></data>
   <data name="ExitKeep" xml:space="preserve"><value>アプリを終了</value></data>
   <data name="LanguageMenu" xml:space="preserve"><value>表示言語</value></data>
+  <data name="SizeModeMenu" xml:space="preserve"><value>ウィンドウサイズ</value></data>
+  <data name="SizeModePicture" xml:space="preserve"><value>画像に合わせる</value></data>
+  <data name="SizeModeSquare" xml:space="preserve"><value>正方形 (1:1)</value></data>
+  <data name="SizeModeLandscape" xml:space="preserve"><value>横長 (16:9)</value></data>
+  <data name="SizeModePortrait" xml:space="preserve"><value>縦長 (9:16)</value></data>
+  <data name="SizeModeCustom" xml:space="preserve"><value>カスタム</value></data>
   <data name="AppearanceMenu" xml:space="preserve"><value>外観</value></data>
   <data name="SquareCorners" xml:space="preserve"><value>角丸なし</value></data>
   <data name="SmallCorners" xml:space="preserve"><value>小さい角丸</value></data>
@@ -49,7 +55,7 @@
   <data name="ThumbnailColumn" xml:space="preserve"><value>画像</value></data>
   <data name="FileNameColumn" xml:space="preserve"><value>ファイル名</value></data>
   <data name="CropColumn" xml:space="preserve"><value>表示範囲</value></data>
-  <data name="CropDetail" xml:space="preserve"><value>表示倍率 {0}、全体表示 {1}&#10;元画像の範囲：位置 {2:0}, {3:0}、サイズ {4:0} × {5:0} px&#10;キャンバス {6:0} × {7:0} DIP、保存済みの中心 {8:P0}, {9:P0}</value></data>
+  <data name="CropDetail" xml:space="preserve"><value>表示倍率 {0}、初期倍率 {1}&#10;元画像の範囲：位置 {2:0}, {3:0}、サイズ {4:0} × {5:0} px&#10;キャンバス {6:0} × {7:0} DIP、保存済みの中心 {8:P0}, {9:P0}</value></data>
   <data name="SelectFileRows" xml:space="preserve"><value>行を選択</value></data>
   <data name="SelectedFileCount" xml:space="preserve"><value>{0} 件を選択</value></data>
   <data name="SelectAllFiles" xml:space="preserve"><value>すべて選択</value></data>
@@ -80,5 +86,6 @@
   <data name="CannotOpen" xml:space="preserve"><value>開けません</value></data>
   <data name="LoadingPreview" xml:space="preserve"><value>プレビューを読み込み中…</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>アルバム設定を保存できませんでした。</value></data>
+  <data name="LoadFailed" xml:space="preserve"><value>アルバム設定を読み込めませんでした。既存のファイルは上書きされていません。</value></data>
   <data name="NoExePath" xml:space="preserve"><value>アプリのパスが見つかりませんでした。</value></data>
 </root>
