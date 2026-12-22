@@ -989,7 +989,14 @@ public sealed class WidgetUiTests
         Assert.Equal(initial.Width, Frame(window.MapCurrent).Width, 5);
         Assert.Equal(initial.Height, Frame(window.MapCurrent).Height, 5);
 
-        window.BeginImageDrag(new Point(80, 80), select: false);
+        var imageLeft = Canvas.GetLeft(window.CanvasImage);
+        window.BeginImageDrag(new Point(1, 80), select: false);
+        window.MoveImageDrag(new Point(-20, 80));
+        Assert.Equal(imageLeft - 21, Canvas.GetLeft(window.CanvasImage), 5);
+        window.MoveImageDrag(new Point(-10, 80));
+        Assert.Equal(imageLeft - 11, Canvas.GetLeft(window.CanvasImage), 5);
+        window.MoveImageDrag(new Point(-10000, 80));
+        Assert.Equal(window.MapCanvas.Width, Frame(window.MapCurrent).Right, 5);
         Hover(window, false);
         await Task.Delay(1350);
         Assert.Equal(Visibility.Visible, window.Minimap.Visibility);

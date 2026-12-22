@@ -310,7 +310,7 @@ public partial class WidgetWindow : Window
 
     internal void BeginImageDrag(Point point, bool select)
     {
-        _start = _last = ClampPoint(point);
+        _start = _last = select ? ClampPoint(point) : point;
         _drag = select ? Drag.Box : Drag.Pan;
         _box = select ? new Rect(_start, _start) : Rect.Empty;
         if (select)
@@ -322,10 +322,12 @@ public partial class WidgetWindow : Window
 
     private void OnImageMove(object sender, MouseEventArgs e)
     {
-        if (_drag is not (Drag.Pan or Drag.Box))
-            return;
+        if (_drag is Drag.Pan or Drag.Box)
+            MoveImageDrag(e.GetPosition(ImageCanvas));
+    }
 
-        var point = ClampPoint(e.GetPosition(ImageCanvas));
+    internal void MoveImageDrag(Point point)
+    {
         if (_drag == Drag.Pan)
         {
             _viewport.Pan(point - _last);
@@ -334,7 +336,7 @@ public partial class WidgetWindow : Window
         }
         else
         {
-            _box = new Rect(_start, point);
+            _box = new Rect(_start, ClampPoint(point));
             Place(Selection, _box);
         }
         WakeMap();
