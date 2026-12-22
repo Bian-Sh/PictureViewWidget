@@ -11,6 +11,14 @@
   <data name="LoadingAlbum" xml:space="preserve"><value>資料載入中…</value></data>
   <data name="Previous" xml:space="preserve"><value>上一張</value></data>
   <data name="Next" xml:space="preserve"><value>下一張</value></data>
+  <data name="PhotoToolbar" xml:space="preserve"><value>相片工具列</value></data>
+  <data name="RotateLeft" xml:space="preserve"><value>向左旋轉 90°</value></data>
+  <data name="RotateRight" xml:space="preserve"><value>向右旋轉 90°</value></data>
+  <data name="PhotoInfo" xml:space="preserve"><value>相片資訊</value></data>
+  <data name="RevealPhoto" xml:space="preserve"><value>在檔案總管中顯示</value></data>
+  <data name="RecyclePhoto" xml:space="preserve"><value>移至資源回收筒</value></data>
+  <data name="RecyclePhotoQuestion" xml:space="preserve"><value>將「{0}」移至 Windows 資源回收筒？此操作會從原資料夾移除檔案，而不只是從相簿排除。</value></data>
+  <data name="MorePhotoActions" xml:space="preserve"><value>更多相片操作</value></data>
   <data name="Minimap" xml:space="preserve"><value>取景小地圖</value></data>
   <data name="Paused" xml:space="preserve"><value>操作中，幻燈片暫停播放</value></data>
   <data name="GripTip" xml:space="preserve"><value>拖曳以移動小工具</value></data>

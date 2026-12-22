@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace PictureViewWidget;
@@ -26,7 +27,8 @@ public partial class WidgetWindow : Window
     private AlbumFile[] _files = [];
     private Photo _photo;
     private CancellationTokenSource? _load;
-    private string? _displayedFile;
+    private AlbumFile? _displayedPhoto;
+    private string? _displayedFile => _displayedPhoto?.Name;
     private int _requestedIndex = -1;
     private nint _hwnd;
     private bool _hovered, _canvasHovered, _menuOpen, _dialogOpen, _arranging, _moving, _closed, _startupReady;
@@ -51,6 +53,8 @@ public partial class WidgetWindow : Window
         _photo = _app.Placeholder;
         InitializeComponent();
         Display(_photo, null);
+        PhotoToolbar.IsKeyboardFocusWithinChanged += (_, _) => RefreshControls();
+        Deactivated += (_, _) => ClosePhotoInfo();
         _slide.Tick += (_, _) => { _slide.Stop(); Navigate(1); };
         _mapIdle.Tick += (_, _) =>
         {
@@ -175,7 +179,7 @@ public partial class WidgetWindow : Window
                 continue;
             }
 
-            Display(photo, file.Name);
+            Display(photo, file);
             _album.CurrentFile = file.Name;
             _app.SaveSoon();
             return;
@@ -190,6 +194,7 @@ public partial class WidgetWindow : Window
         _load?.Cancel();
         _slide.Stop();
         _load = new CancellationTokenSource();
+        RefreshControls();
         return _load;
     }
 
@@ -199,17 +204,24 @@ public partial class WidgetWindow : Window
             return;
         _load = null;
         if (!_closed)
+        {
+            UpdatePhotoPosition();
             RefreshControls();
+        }
     }
 
-    private void Display(Photo photo, string? file)
+    private void Display(Photo photo, AlbumFile? file)
     {
         CancelDrag();
         _photo = photo;
-        _displayedFile = file;
+        _displayedPhoto = file;
+        _quarterTurns = file is null ? 0 : _photoTurns.GetValueOrDefault(file.FullPath);
         UpdateLocalizedTitle();
-        CanvasImage.Source = photo.Bitmap;
-        MapImage.Source = photo.Bitmap;
+        BitmapSource bitmap = _quarterTurns == 0 ? photo.Bitmap :
+            new TransformedBitmap(photo.Bitmap, new RotateTransform(_quarterTurns * 90));
+        if (!bitmap.IsFrozen)
+            bitmap.Freeze();
+        CanvasImage.Source = MapImage.Source = bitmap;
         UpdateEmptyPrompt();
         HideMap();
         HideZoom();
@@ -220,7 +232,8 @@ public partial class WidgetWindow : Window
     {
         var layout = DisplayLayout;
         Reflow();
-        _viewport.Open(_photo.OriginalSize, _album.GetView(_displayedFile, layout.Mode), _targetCanvas, fill: layout.FillsCanvas);
+        _viewport.Open(OrientedSize, _album.GetView(_displayedFile, layout.Mode).Turn(_quarterTurns),
+            _targetCanvas, fill: layout.FillsCanvas);
         RenderView();
     }
 
@@ -245,7 +258,7 @@ public partial class WidgetWindow : Window
             return;
         var (area, dpi) = WindowPlacement.WorkArea(_album.Anchor);
         var anchor = _album.Anchor ?? new ScreenAnchor(area.Left + area.Width / 2, area.Top + area.Height * .73);
-        ApplyBounds(WindowPlacement.Fit(_photo.OriginalSize, DisplayLayout, anchor, area, dpi), dpi);
+        ApplyBounds(WindowPlacement.Fit(OrientedSize, DisplayLayout, anchor, area, dpi), dpi);
     }
 
     private void ApplyBounds(Rect target, double dpi)
@@ -267,8 +280,10 @@ public partial class WidgetWindow : Window
     private void OnCanvasSize(object sender, SizeChangedEventArgs e)
     {
         UpdateSurfaceClip(e.NewSize);
+        ArrangePhotoToolbar(e.NewSize.Width);
         _viewport.Resize(e.NewSize);
         RenderView();
+        RefreshPhotoToolbar(_files.Length - _badFiles.Count > 1);
     }
 
     private void UpdateSurfaceClip(Size size)
@@ -317,6 +332,7 @@ public partial class WidgetWindow : Window
             Place(Selection, _box);
         else
             ImageCanvas.Cursor = Cursors.SizeAll;
+        RefreshControls();
         WakeMap();
     }
 
@@ -394,7 +410,8 @@ public partial class WidgetWindow : Window
     {
         if (_previewSize is not null)
             return;
-        _album.SaveView(_displayedFile, _viewport.State);
+        // 持久化始终使用未旋转的图像坐标，重开挂件也能找回取景中心。
+        _album.SaveView(_displayedFile, _viewport.State.Turn(-_quarterTurns));
         if (_displayedFile is not null)
             _app.SaveSoon();
     }
@@ -421,6 +438,8 @@ public partial class WidgetWindow : Window
         else
         {
             _lastHovered = new Point(double.NaN, double.NaN);
+            if (!ToolbarHasKeyboardFocus && PhotoOverflowMenu?.IsOpen != true)
+                PhotoInfo.Visibility = Visibility.Collapsed;
             if (_drag == Drag.None)
                 HideMap();
         }
@@ -465,15 +484,14 @@ public partial class WidgetWindow : Window
     {
         UpdateEmptyPrompt();
         var hasNext = _files.Length - _badFiles.Count > 1;
-        var showNavigation = _canvasHovered && hasNext;
-        Navigation.IsHitTestVisible = showNavigation;
-        Navigation.IsEnabled = showNavigation;
-        Fade(Navigation, showNavigation ? 1 : 0);
+        RefreshPhotoToolbar(hasNext);
         var showResizeGrip = _canvasHovered || _resize is not null;
         ResizeGrip.IsHitTestVisible = showResizeGrip;
         ResizeGrip.IsEnabled = showResizeGrip;
         Fade(ResizeGrip, showResizeGrip ? 1 : 0);
-        var interacting = _hovered || _drag != Drag.None || ManipulatingWindow || _dialogOpen || _menuOpen;
+        var interacting = _hovered || _drag != Drag.None || ManipulatingWindow || _dialogOpen || _menuOpen ||
+            PhotoInfo.Visibility == Visibility.Visible || PhotoOverflowMenu?.IsOpen == true ||
+            (ToolbarHasKeyboardFocus && PhotoToolbar.IsHitTestVisible);
         PausedNotice.Visibility = interacting && _album.Play && hasNext ? Visibility.Visible : Visibility.Collapsed;
         _slide.Stop();
         if (hasNext && _album.Play && !interacting && _load is null)
@@ -507,8 +525,8 @@ public partial class WidgetWindow : Window
 
     private void WakeMap()
     {
-        if (_drag != Drag.Box && ((!_canvasHovered && _drag == Drag.None) ||
-            !_viewport.ShowMinimap(VisualTreeHelper.GetDpi(this).DpiScaleX)))
+        if (PhotoInfo.Visibility == Visibility.Visible || (_drag != Drag.Box && ((!_canvasHovered && _drag == Drag.None) ||
+            !_viewport.ShowMinimap(VisualTreeHelper.GetDpi(this).DpiScaleX))))
         {
             HideMap();
             return;
@@ -541,6 +559,7 @@ public partial class WidgetWindow : Window
             return;
         if (Minimap.CaptureMouse())
             _drag = Drag.Map;
+        RefreshControls();
         TrackMap(e.GetPosition(MapCanvas), true);
         e.Handled = true;
     }
@@ -572,7 +591,8 @@ public partial class WidgetWindow : Window
     private void RenderMap()
     {
         var source = _viewport.ImageSize;
-        var mapHeight = Math.Clamp(_viewport.CanvasSize.Height / 2 - 42, 16, 118);
+        var mapHeight = Math.Clamp(Math.Min(_viewport.CanvasSize.Height / 2 - 42,
+            _viewport.CanvasSize.Height - Minimap.Margin.Bottom - 10), 16, 118);
         var factor = Math.Min(144 / source.Width, mapHeight / source.Height);
         MapCanvas.Width = Math.Max(1, source.Width * factor);
         MapCanvas.Height = Math.Max(1, source.Height * factor);
@@ -638,6 +658,13 @@ public partial class WidgetWindow : Window
 
     private void OnWidgetDown(object sender, MouseButtonEventArgs e)
     {
+        if (_toolbarKeyboard)
+        {
+            _toolbarKeyboard = false;
+            RefreshControls();
+        }
+        if (!PhotoToolbar.IsMouseOver && !PhotoInfo.IsMouseOver)
+            ClosePhotoInfo();
         if (e.ChangedButton != MouseButton.Middle || ManipulatingWindow || _drag != Drag.None || !WidgetRoot.CaptureMouse())
             return;
         BeginMiddleMove(ScreenPointer(e.MouseDevice));
@@ -726,7 +753,7 @@ public partial class WidgetWindow : Window
         var layout = _album.Layout;
         var width = (drag.Bounds.Width + delta.X) / drag.Dpi;
         var height = (drag.Bounds.Height + delta.Y) / drag.Dpi - WindowPlacement.DockHeight;
-        var target = WindowPlacement.ResizeFromCorner(_photo.OriginalSize, layout with { Dimensions = new(width, height) },
+        var target = WindowPlacement.ResizeFromCorner(OrientedSize, layout with { Dimensions = new(width, height) },
             drag.Bounds.TopLeft, drag.WorkArea, drag.Dpi);
         var canvas = WindowPlacement.CanvasSize(target, drag.Dpi);
         _album.Sizes[layout.Mode] = new AlbumDimensions(canvas.Width, layout.Mode == AlbumSizeMode.Custom ? canvas.Height : layout.Dimensions.Height).Normalize();
@@ -845,7 +872,7 @@ public partial class WidgetWindow : Window
 
         CancelDrag();
         _album.SizeMode = mode;
-        Display(_photo, _displayedFile);
+        Display(_photo, _displayedPhoto);
         _app.SaveSoon();
     }
 
@@ -1051,6 +1078,12 @@ public partial class WidgetWindow : Window
 
     private void OnKeys(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Tab)
+        {
+            _toolbarKeyboard = true;
+            RefreshControls();
+            return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.None)
         {
             switch (e.Key)
@@ -1059,6 +1092,7 @@ public partial class WidgetWindow : Window
                 case Key.Right: Navigate(1); break;
                 case Key.Home: ResetView(); break;
                 case Key.Escape when _drag != Drag.None: EndDrag(Mouse.PrimaryDevice); break;
+                case Key.Escape when PhotoInfo.Visibility == Visibility.Visible: ClosePhotoInfo(); break;
                 default: return;
             }
         }

@@ -1,0 +1,13 @@
+schema: comet.capability-association.v1
+status: explicit
+workflow: native
+capability: picture-view-widget
+current_spec: docs/comet/specs/picture-view-widget/spec.md
+current_hash: 680ba7afe62c6ed63a83e22998166311c53272ec7d783aeb93e9e5e881656523
+confidence: high
+query: 就这样办：切走再回来仍保留角度，关闭挂件后还原。干完确认下对新增的图片的刷新功能是否合理且功能正常。
+reason: 用户显式指定能力，已直接核对当前总 Spec 路径。
+historical_sources: []
+evidence:
+  - source: docs/comet/specs/picture-view-widget/spec.md
+    kind: native-spec

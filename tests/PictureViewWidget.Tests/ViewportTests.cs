@@ -4,6 +4,19 @@ namespace PictureViewWidget.Tests;
 
 public sealed class ViewportTests
 {
+    [Theory]
+    [InlineData(1, .375, .25)]
+    [InlineData(2, .75, .375)]
+    [InlineData(-1, .625, .75)]
+    [InlineData(4, .25, .625)]
+    public void TurningTheViewMapsTheCenterAndKeepsOriginalCoordinatesReversible(int turns, double x, double y)
+    {
+        var original = new ViewState(2.5, .25, .625);
+        var rotated = original.Turn(turns);
+        Assert.Equal(new ViewState(original.Zoom, x, y), rotated);
+        Assert.Equal(original, rotated.Turn(-turns));
+    }
+
     [Fact]
     public void FractionalWheelDeltaKeepsSourcePointUnderCursor()
     {

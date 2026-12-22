@@ -11,6 +11,14 @@
   <data name="LoadingAlbum" xml:space="preserve"><value>データを読み込み中…</value></data>
   <data name="Previous" xml:space="preserve"><value>前の画像</value></data>
   <data name="Next" xml:space="preserve"><value>次の画像</value></data>
+  <data name="PhotoToolbar" xml:space="preserve"><value>写真ツールバー</value></data>
+  <data name="RotateLeft" xml:space="preserve"><value>左に 90° 回転</value></data>
+  <data name="RotateRight" xml:space="preserve"><value>右に 90° 回転</value></data>
+  <data name="PhotoInfo" xml:space="preserve"><value>写真情報</value></data>
+  <data name="RevealPhoto" xml:space="preserve"><value>エクスプローラーで表示</value></data>
+  <data name="RecyclePhoto" xml:space="preserve"><value>ごみ箱に移動</value></data>
+  <data name="RecyclePhotoQuestion" xml:space="preserve"><value>「{0}」を Windows のごみ箱に移動しますか？アルバムから除外するだけでなく、元のフォルダーからファイルが削除されます。</value></data>
+  <data name="MorePhotoActions" xml:space="preserve"><value>その他の写真操作</value></data>
   <data name="Minimap" xml:space="preserve"><value>画像のミニマップ</value></data>
   <data name="Paused" xml:space="preserve"><value>操作中のためスライドショーを一時停止</value></data>
   <data name="GripTip" xml:space="preserve"><value>ドラッグでウィジェットを移動</value></data>

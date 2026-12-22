@@ -11,6 +11,14 @@
   <data name="LoadingAlbum" xml:space="preserve"><value>Loading data…</value></data>
   <data name="Previous" xml:space="preserve"><value>Previous image</value></data>
   <data name="Next" xml:space="preserve"><value>Next image</value></data>
+  <data name="PhotoToolbar" xml:space="preserve"><value>Photo toolbar</value></data>
+  <data name="RotateLeft" xml:space="preserve"><value>Rotate left 90°</value></data>
+  <data name="RotateRight" xml:space="preserve"><value>Rotate right 90°</value></data>
+  <data name="PhotoInfo" xml:space="preserve"><value>Photo information</value></data>
+  <data name="RevealPhoto" xml:space="preserve"><value>Show in File Explorer</value></data>
+  <data name="RecyclePhoto" xml:space="preserve"><value>Move to Recycle Bin</value></data>
+  <data name="RecyclePhotoQuestion" xml:space="preserve"><value>Move “{0}” to the Windows Recycle Bin? This removes the file from its folder, not just from the album.</value></data>
+  <data name="MorePhotoActions" xml:space="preserve"><value>More photo actions</value></data>
   <data name="Minimap" xml:space="preserve"><value>Image minimap</value></data>
   <data name="Paused" xml:space="preserve"><value>Slideshow paused while you interact</value></data>
   <data name="GripTip" xml:space="preserve"><value>Drag to move the widget</value></data>

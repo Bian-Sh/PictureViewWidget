@@ -78,6 +78,7 @@ public sealed class WidgetUiTests
                         restoring.UpdateLayout();
                         Capture(restoring.WidgetRoot, "album-loading.png");
 
+                        await ExercisePhotoToolbar(app, directory);
                         await CheckWidgetRemoval(app, store, removable.Id, album.Id, Path.Combine(folder, "01.webp"));
                         app.OpenAlbum(Assert.Single(app.SavedAlbums, entry => entry.Id == other.Id), activate: false);
                         app.NewAlbum(activate: false);
@@ -130,6 +131,194 @@ public sealed class WidgetUiTests
         if (Path.GetDirectoryName(Path.GetFullPath(directory)) == parent &&
             (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
             Directory.Delete(directory, recursive: true);
+    }
+
+    private static async Task ExercisePhotoToolbar(App app, string directory)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(directory, "toolbar")).FullName;
+        var first = Path.Combine(folder, "02-first.png");
+        var added = Path.Combine(folder, "01-added.png");
+        var album = new AlbumState { Folder = folder, Play = false, Excluded = ["03-excluded.png"] };
+        var viewer = new WidgetWindow(app, album) { ShowActivated = false };
+        viewer.Show();
+        try
+        {
+            await WaitUntil(() => viewer.EmptyHint.IsVisible);
+            Hover(viewer, true);
+            Assert.False(viewer.PhotoToolbar.IsHitTestVisible);
+            using (var picture = new MagickImage(MagickColors.DarkSlateGray, 800, 600))
+            using (var corner = new MagickImage(MagickColors.Coral, 40, 40))
+            {
+                picture.Composite(corner, 0, 0, CompositeOperator.Over);
+                picture.Write(first, MagickFormat.Png);
+            }
+            var original = File.ReadAllBytes(first);
+            Rescan(viewer);
+            await WaitUntil(() => viewer.PhotoPosition.Text == "1 / 1");
+            Assert.Equal("02-first.png", Picture(viewer));
+            Hover(viewer, true);
+            Assert.True(viewer.PhotoToolbar.IsHitTestVisible);
+            Assert.False(viewer.PreviousButton.IsEnabled);
+            Assert.False(viewer.NextButton.IsEnabled);
+            Assert.True(viewer.RotateRightButton.IsEnabled);
+            var originalBitmap = Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source);
+            var marker = PixelAt(originalBitmap, 0, 0);
+            var anchor = WindowPlacement.Anchor(Bounds(viewer), VisualTreeHelper.GetDpi(viewer).DpiScaleY);
+            album.Anchor = anchor;
+
+            Click(viewer.RotateLeftButton);
+            var left = Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source);
+            Assert.Equal((600, 800), (left.PixelWidth, left.PixelHeight));
+            Assert.Equal(marker, PixelAt(left, 0, 799));
+            Click(viewer.RotateRightButton);
+            Assert.Same(originalBitmap, viewer.CanvasImage.Source);
+            Click(viewer.RotateRightButton);
+            var right = Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source);
+            Assert.Equal((600, 800), (right.PixelWidth, right.PixelHeight));
+            Assert.Equal(marker, PixelAt(right, 599, 0));
+            Assert.Same(right, viewer.MapImage.Source);
+            var (area, dpi) = WindowPlacement.WorkArea(anchor);
+            var expected = WindowPlacement.Fit(new Size(600, 800), album.Layout, anchor, area, dpi);
+            AssertAnchor(WindowPlacement.Anchor(expected, dpi), viewer);
+            Assert.Equal(expected.Size, Bounds(viewer).Size);
+
+            Hover(viewer, true);
+            Wheel(viewer.ImageCanvas, 480);
+            var zoomed = Frame(viewer.CanvasImage);
+            var saved = album.GetView("02-first.png");
+            Assert.True(saved.Zoom > 1);
+            Assert.Equal(Visibility.Visible, viewer.Minimap.Visibility);
+            viewer.UpdateLayout();
+            Assert.True(BoundsInSurface(viewer.Minimap, viewer).Bottom <= BoundsInSurface(viewer.PhotoToolbar, viewer).Top);
+            await WaitUntil(() => viewer.PhotoToolbar.Opacity == 1);
+            Capture(viewer.WidgetRoot, "photo-toolbar-rotation.png");
+
+            using (var newPhoto = new MagickImage(MagickColors.Teal, 640, 420))
+                newPhoto.Write(added, MagickFormat.Png);
+            File.Copy(added, Path.Combine(folder, "03-excluded.png"));
+            File.WriteAllBytes(Path.Combine(folder, "04-broken.png"), [0x50]);
+            Assert.Equal("1 / 1", viewer.PhotoPosition.Text);
+            Rescan(viewer);
+            await WaitUntil(() => viewer.PhotoPosition.Text == "2 / 2");
+            Assert.Equal("02-first.png", Picture(viewer));
+            Assert.Equal(zoomed, Frame(viewer.CanvasImage));
+            Assert.Equal(saved, album.GetView("02-first.png"));
+            Click(viewer.NextButton);
+            await WaitUntil(() => Picture(viewer) == "01-added.png" && viewer.PhotoPosition.Text == "1 / 2");
+            Assert.Equal(640, Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source).PixelWidth);
+            Click(viewer.PreviousButton);
+            await WaitUntil(() => Picture(viewer) == "02-first.png" && viewer.PhotoPosition.Text == "2 / 2");
+            Assert.Equal(600, Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source).PixelWidth);
+            Assert.Equal(original, File.ReadAllBytes(first));
+
+            Hover(viewer, true);
+            Click(viewer.InfoButton);
+            Assert.Equal("02-first.png", viewer.PhotoInfoName.Text);
+            Assert.StartsWith("800 × 600 px", viewer.PhotoInfoDetails.Text, StringComparison.Ordinal);
+            Assert.EndsWith(" B", viewer.PhotoInfoDetails.Text, StringComparison.Ordinal);
+            Assert.True(viewer.PhotoInfo.IsVisible);
+            await WaitUntil(() => viewer.PhotoToolbar.Opacity == 1);
+            viewer.UpdateLayout();
+            Capture(viewer.WidgetRoot, "photo-toolbar-rescan-info.png");
+            Hover(viewer, false);
+            Assert.False(viewer.PhotoInfo.IsVisible);
+            Assert.False(viewer.PhotoToolbar.IsHitTestVisible);
+            Hover(viewer, true);
+            Click(viewer.InfoButton);
+            Click(viewer.InfoButton);
+            Assert.False(viewer.PhotoInfo.IsVisible);
+            Hover(viewer, false);
+            Assert.False(viewer.PhotoToolbar.IsHitTestVisible);
+            await WaitUntil(() => viewer.PhotoToolbar.Opacity == 0);
+
+            await AnswerConfirmation(app, viewer, () => Click(viewer.RecycleButton), "移入回收站", dialog =>
+            {
+                Assert.Contains("02-first.png", dialog.Question.Text);
+                return dialog.CancelButton;
+            });
+            Assert.Equal(original, File.ReadAllBytes(first));
+            Assert.Equal("2 / 2", viewer.PhotoPosition.Text);
+
+            album.Sizes[AlbumSizeMode.Square] = new(240, 240);
+            SelectSquare(viewer);
+            Hover(viewer, true);
+            Assert.True(viewer.MorePhotoButton.IsVisible);
+            Assert.False(viewer.PhotoFileButtons.IsVisible);
+            Assert.True(viewer.RotateLeftButton.IsVisible);
+            var square = Bounds(viewer);
+            Click(viewer.RotateRightButton);
+            Assert.Equal(square, Bounds(viewer));
+            Assert.Equal(800, Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source).PixelWidth);
+            var bar = BoundsInSurface(viewer.PhotoToolbar, viewer);
+            Assert.InRange(bar.Left, 0, viewer.Surface.ActualWidth - bar.Width);
+            Assert.False(bar.IntersectsWith(BoundsInSurface(viewer.ResizeGrip, viewer)));
+            await WaitUntil(() => viewer.PhotoToolbar.Opacity == 1);
+            Capture(viewer.WidgetRoot, "photo-toolbar-compact.png");
+            Click(viewer.MorePhotoButton);
+            var overflow = Assert.IsType<ContextMenu>(viewer.PhotoOverflowMenu);
+            Assert.True(overflow.IsOpen);
+            Assert.Equal(new[] { "照片信息", "在资源管理器中显示", "移入回收站" },
+                overflow.Items.OfType<MenuItem>().Select(item => (string)item.Header));
+            overflow.IsOpen = false;
+
+            Click(viewer.RotateRightButton);
+            Assert.Equal(600, Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source).PixelWidth);
+            viewer.Close();
+            viewer = new WidgetWindow(app, album) { ShowActivated = false };
+            viewer.Show();
+            await WaitUntil(() => viewer.PhotoPosition.Text == "2 / 2");
+            Assert.Equal("02-first.png", Picture(viewer));
+            Assert.Equal(800, Assert.IsAssignableFrom<BitmapSource>(viewer.CanvasImage.Source).PixelWidth);
+            Assert.Equal(original, File.ReadAllBytes(first));
+
+            if (Environment.GetEnvironmentVariable("PICTURE_WIDGET_TEST_RECYCLE") == "1")
+            {
+                Click(viewer.PreviousButton);
+                await WaitUntil(() => viewer.PhotoPosition.Text == "1 / 2");
+                Hover(viewer, true);
+                Click(viewer.MorePhotoButton);
+                var menu = Assert.IsType<ContextMenu>(viewer.PhotoOverflowMenu);
+                Assert.True(menu.IsOpen);
+                var recycle = Assert.Single(menu.Items.OfType<MenuItem>(), item => Equals(item.Header, "移入回收站"));
+                await AnswerConfirmation(app, viewer, () => recycle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)), "移入回收站", dialog =>
+                {
+                    Assert.Contains("01-added.png", dialog.Question.Text);
+                    return dialog.ConfirmButton;
+                });
+                await WaitUntil(() => viewer.PhotoPosition.Text == "1 / 1");
+                Assert.Equal("02-first.png", Picture(viewer));
+                Assert.False(File.Exists(added));
+                Assert.Equal(original, File.ReadAllBytes(first));
+                Hover(viewer, true);
+                await WaitUntil(() => viewer.PhotoToolbar.Opacity == 1);
+                viewer.UpdateLayout();
+                Capture(viewer.WidgetRoot, "photo-toolbar-recycled.png");
+            }
+        }
+        finally { if (viewer.IsVisible) viewer.Close(); }
+
+        static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        static void Rescan(WidgetWindow window) => Assert.Single(ReadContextMenu(window).OfType<MenuItem>(),
+            entry => Equals(entry.Header, "重新扫描")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        static void SelectSquare(WidgetWindow window)
+        {
+            var modes = Assert.Single(ReadContextMenu(window).OfType<MenuItem>(), entry => Equals(entry.Header, "窗口尺寸"));
+            Assert.Single(modes.Items.OfType<MenuItem>(), entry => Equals(entry.Header, "正方形 (1:1)"))
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.UpdateLayout();
+        }
+
+        static Rect BoundsInSurface(FrameworkElement element, WidgetWindow window) =>
+            new(element.TranslatePoint(new Point(), window.Surface), element.RenderSize);
+
+        static byte[] PixelAt(BitmapSource source, int x, int y)
+        {
+            var bitmap = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            var pixel = new byte[4];
+            bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+            return pixel;
+        }
     }
 
     private static async Task CheckWidgetRemoval(App app, LibraryStore store, Guid removedId, Guid keptId, string photo)
@@ -209,7 +398,7 @@ public sealed class WidgetUiTests
         Wheel(placeholder.ImageCanvas, 120);
         Assert.Equal(Visibility.Hidden, placeholder.EmptyPromptContent.Visibility);
         await WaitUntil(() => placeholder.EmptyPromptContent.Visibility == Visibility.Visible && placeholder.ZoomBadge.Opacity == 0);
-        Assert.True(viewer.Navigation.IsHitTestVisible);
+        Assert.True(viewer.PhotoToolbar.IsHitTestVisible);
         Assert.Equal(Visibility.Visible, viewer.PausedNotice.Visibility);
         Assert.Equal("用户操作中，轮播暂停", ((TextBlock)viewer.PausedNotice.Child).Text);
         Assert.False(viewer.PausedNotice.IsHitTestVisible);
@@ -242,7 +431,7 @@ public sealed class WidgetUiTests
         HoverGrip(viewer);
         viewer.Surface.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
         { RoutedEvent = Mouse.MouseLeaveEvent });
-        Assert.False(viewer.Navigation.IsHitTestVisible);
+        Assert.False(viewer.PhotoToolbar.IsHitTestVisible);
         Assert.False(viewer.ResizeGrip.IsHitTestVisible);
         Assert.True(viewer.FooterBridge.IsHitTestVisible);
         Assert.Equal(Visibility.Visible, viewer.CloseDot.Visibility);

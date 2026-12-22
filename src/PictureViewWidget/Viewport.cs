@@ -5,6 +5,14 @@ namespace PictureViewWidget;
 internal readonly record struct ViewState(double Zoom, double CenterX, double CenterY)
 {
     public static ViewState Fit => new(1, .5, .5);
+
+    public ViewState Turn(int quarterTurns) => (quarterTurns & 3) switch
+    {
+        1 => new(Zoom, 1 - CenterY, CenterX),
+        2 => new(Zoom, 1 - CenterX, 1 - CenterY),
+        3 => new(Zoom, CenterY, 1 - CenterX),
+        _ => this
+    };
 }
 
 internal sealed class Viewport
