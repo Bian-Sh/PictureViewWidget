@@ -5,6 +5,13 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="AppTitle" xml:space="preserve"><value>看圖小工具</value></data>
+  <data name="About" xml:space="preserve"><value>關於</value></data>
+  <data name="AboutTitle" xml:space="preserve"><value>關於看圖小工具</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>版本</value></data>
+  <data name="AboutAuthor" xml:space="preserve"><value>作者</value></data>
+  <data name="AboutSource" xml:space="preserve"><value>原始碼</value></data>
+  <data name="AboutLinkFailed" xml:space="preserve"><value>無法開啟瀏覽器。請檢查 Windows 的預設瀏覽器設定。</value></data>
+  <data name="CloseDialog" xml:space="preserve"><value>關閉</value></data>
   <data name="EmptyAlbum" xml:space="preserve"><value>未設定相簿</value></data>
   <data name="EmptyImage" xml:space="preserve"><value>預設色卡</value></data>
   <data name="EmptyPrompt" xml:space="preserve"><value>按右鍵選擇資料夾</value></data>

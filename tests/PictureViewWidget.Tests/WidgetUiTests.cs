@@ -502,6 +502,8 @@ public sealed class WidgetUiTests
         Assert.Equal("01.webp", Assert.Single(album.Excluded));
 
         app.SetLanguage(UiText.DefaultLanguage);
+        var about = Assert.Single(ReadContextMenu(viewer).OfType<MenuItem>(), item => Equals(item.Header, "关于…"));
+        await CheckAbout(app, viewer, () => about.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
         await CheckCornerRounding(viewer, empty);
         await WaitUntil(() => store.Load().Albums.Single(item => item.Id == albumId).CornerRadius == 22);
         HoverGrip(viewer);
@@ -571,7 +573,7 @@ public sealed class WidgetUiTests
         app.SetLanguage(UiText.DefaultLanguage);
         tray.RefreshMenu();
         var commands = tray.Menu.Items.OfType<Forms.ToolStripMenuItem>().ToDictionary(item => Assert.IsType<string>(item.Text));
-        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置", "随 Windows 登录启动", "退出应用" }, commands.Keys);
+        Assert.Equal(new[] { "显示挂件", "新建挂件", "打开已保存的相册", "相册设置", "随 Windows 登录启动", "关于…", "退出应用" }, commands.Keys);
         Assert.False(commands["相册设置"].Enabled);
         Assert.False(commands["随 Windows 登录启动"].Enabled);
         Assert.False(commands["随 Windows 登录启动"].Checked);
@@ -579,6 +581,7 @@ public sealed class WidgetUiTests
         Assert.Equal(new[] { "photos（未显示）", "other（未显示）" }, saved.Select(item => item.Text));
         Assert.All(store.Load().Albums, album => Assert.False(album.IsOpen));
 
+        await CheckAbout(app, null, commands["关于…"].PerformClick);
         await AnswerExit(app, null, commands["退出应用"].PerformClick, prompt => prompt.CancelButton);
         await WaitUntil(() => app.CanRunGlobalCommands);
         Assert.Empty(app.Windows.OfType<WidgetWindow>());
@@ -627,6 +630,34 @@ public sealed class WidgetUiTests
 
     private static Forms.ToolStripMenuItem GetTrayItem(Forms.ToolStripItemCollection items, string text) =>
         Assert.Single(items.OfType<Forms.ToolStripMenuItem>(), item => item.Text == text);
+
+    private static async Task CheckAbout(App app, WidgetWindow? owner, Action open)
+    {
+        const string title = "关于看图挂件";
+        var opening = app.Dispatcher.InvokeAsync(open);
+        await WaitUntil(() => app.Windows.OfType<Window>().Any(window => window.Title == title && window.IsVisible));
+        var about = Assert.Single(app.Windows.OfType<Window>(), window => window.Title == title);
+        try
+        {
+            Assert.Same(owner, about.Owner);
+            Assert.False(about.ShowInTaskbar);
+            Assert.False(app.CanRunGlobalCommands);
+            Assert.Equal(typeof(App).Assembly.GetName().Version!.ToString(3),
+                Assert.IsType<TextBlock>(about.FindName("AppVersion")).Text);
+            Assert.Equal("Bian-Sh", Assert.IsType<TextBlock>(about.FindName("AppAuthor")).Text);
+            var source = Assert.IsType<System.Windows.Documents.Hyperlink>(about.FindName("SourceLink"));
+            Assert.Equal("https://github.com/Bian-Sh/PictureViewWidget", source.NavigateUri.AbsoluteUri);
+            var close = Assert.IsType<Button>(about.FindName("CloseButton"));
+            Assert.True(close.IsCancel);
+            if (owner is null)
+                Capture(about, "about-tray.png", about.Background);
+            close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(about.IsVisible);
+        }
+        finally { if (about.IsVisible) about.Close(); }
+        await opening.Task;
+        await WaitUntil(() => app.CanRunGlobalCommands);
+    }
 
     private static (MenuItem Close, MenuItem Exit) GetClosingMenuItems(WidgetWindow widget)
     {

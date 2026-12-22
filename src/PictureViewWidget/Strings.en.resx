@@ -5,6 +5,13 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="AppTitle" xml:space="preserve"><value>Picture View Widget</value></data>
+  <data name="About" xml:space="preserve"><value>About</value></data>
+  <data name="AboutTitle" xml:space="preserve"><value>About Picture View Widget</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="AboutAuthor" xml:space="preserve"><value>Author</value></data>
+  <data name="AboutSource" xml:space="preserve"><value>Source</value></data>
+  <data name="AboutLinkFailed" xml:space="preserve"><value>Could not open the browser. Check your default browser settings in Windows.</value></data>
+  <data name="CloseDialog" xml:space="preserve"><value>Close</value></data>
   <data name="EmptyAlbum" xml:space="preserve"><value>No album</value></data>
   <data name="EmptyImage" xml:space="preserve"><value>Default color chart</value></data>
   <data name="EmptyPrompt" xml:space="preserve"><value>Right-click to select a folder</value></data>

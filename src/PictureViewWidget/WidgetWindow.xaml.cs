@@ -777,14 +777,17 @@ public partial class WidgetWindow : Window
 
     internal bool IsDialogOpen => _dialogOpen;
 
-    internal bool ShowConfirmation(string title, string question, string action)
+    internal bool ShowConfirmation(string title, string question, string action) =>
+        ShowOwnedDialog(() => new ConfirmationDialog(this, title, question, action));
+
+    internal bool ShowOwnedDialog(Func<Window> createDialog)
     {
         if (_closed || _dialogOpen)
             return false;
 
         _dialogOpen = true;
         RefreshControls();
-        try { return new ConfirmationDialog(this, title, question, action).ShowDialog() == true; }
+        try { return createDialog().ShowDialog() == true; }
         finally
         {
             _dialogOpen = false;
@@ -837,6 +840,7 @@ public partial class WidgetWindow : Window
             languages.Items.Add(item);
         }
         menu.Items.Add(languages);
+        menu.Items.Add(MenuCommand(_app.Text("About") + "…", null, () => _app.ShowAbout(this)));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuCommand(_app.Text("RemoveWidget") + (_album.HasSource ? "…" : ""), null, RemoveWidget));
         menu.Items.Add(MenuCommand(_app.Text("CloseWidget"), "Ctrl+W", Close));

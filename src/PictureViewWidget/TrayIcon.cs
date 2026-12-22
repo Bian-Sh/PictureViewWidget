@@ -50,6 +50,7 @@ internal sealed class TrayIcon : IDisposable
             Command(_app.Text("ShowWidget"), _app.ShowWidget),
             Command(_app.Text("NewWidget"), () => _app.NewAlbum()),
             albums, AlbumSettingsMenu(), StartupCommand(), new Forms.ToolStripSeparator(),
+            Command(_app.Text("About") + "…", () => _app.ShowAbout()),
             Command(_app.Text("ExitKeep"), () => _app.ConfirmExit())
         ]);
     }

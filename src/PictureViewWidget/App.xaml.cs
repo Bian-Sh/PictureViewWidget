@@ -23,6 +23,7 @@ public partial class App : Application
     private bool _ownsInstance;
     private bool _dirty;
     private bool _exitPromptOpen;
+    private bool _aboutOpen;
     private string? _lastSaveError;
     private readonly string? _profileOverride;
 
@@ -37,7 +38,7 @@ public partial class App : Application
     internal IEnumerable<AlbumState> SavedAlbums => _library.Albums.Where(album => album.HasSource);
     internal IEnumerable<AlbumState> OpenAlbums => _library.Albums.Where(album => _windows.ContainsKey(album.Id));
     internal string Language => _library.Language;
-    internal bool CanRunGlobalCommands => !IsExiting && !_exitPromptOpen && !_windows.Values.Any(window => window.IsDialogOpen);
+    internal bool CanRunGlobalCommands => !IsExiting && !_exitPromptOpen && !_aboutOpen && !_windows.Values.Any(window => window.IsDialogOpen);
     internal WidgetWindow? PreferredWidget =>
         _library.LastAlbum is { } id && _windows.TryGetValue(id, out var window) ? window : _windows.Values.FirstOrDefault();
 
@@ -269,6 +270,23 @@ public partial class App : Application
                 ExitKeepingAlbums();
         }
         finally { _exitPromptOpen = false; }
+    }
+
+    internal void ShowAbout(WidgetWindow? owner = null)
+    {
+        if (!CanRunGlobalCommands)
+            return;
+
+        owner ??= PreferredWidget;
+        _aboutOpen = true;
+        try
+        {
+            if (owner is null || owner.WindowState == WindowState.Minimized)
+                new AboutDialog(this, null).ShowDialog();
+            else
+                owner.ShowOwnedDialog(() => new AboutDialog(this, owner));
+        }
+        finally { _aboutOpen = false; }
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
